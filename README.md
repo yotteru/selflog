@@ -15,6 +15,7 @@ iPhone のホーム画面に追加して使う PWA（`https://yotteru.github.io/
 |---|---|
 | 何を作るか・ルール・決めたこと（仕様の正本） | [docs/CLAUDE_CODE_INSTRUCTIONS.md](docs/CLAUDE_CODE_INSTRUCTIONS.md) |
 | 次の会話で続きをするとき | [docs/HANDOFF.md](docs/HANDOFF.md) |
+| 何をどう変えてきたか（試行錯誤を含む） | [docs/WORKLOG.md](docs/WORKLOG.md) |
 | DB に流す SQL の一覧と順番 | [supabase/sql/README.md](supabase/sql/README.md) |
 | 受け入れ基準の確認状況 | [docs/acceptance.md](docs/acceptance.md) |
 | GitHub でメールアドレスを公開しない設定 | [docs/github-email-privacy.md](docs/github-email-privacy.md) |
