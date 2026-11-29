@@ -28,6 +28,9 @@ export interface EntryFormResult {
  * 名前と、ターゲットごとの量を入れるフォーム。
  * 手入力で記録する／記録を直す（§5.1）／プリセットを直す（§5.4）で使う。
  */
+/** 名前で調べた値の出どころ（優先順位：公式サイト → 公式以外のサイト → AI の推定） */
+const SOURCE_WORD = { official: '公式サイト', other_site: '公式以外のサイト', ai: 'AI の推定' } as const;
+
 export function EntryForm({
   items,
   initial,
@@ -181,7 +184,13 @@ export function EntryForm({
                 </button>
               </span>
             )}
-            {found.draft.as_of && <span className="hint">情報の時点：{found.draft.as_of}</span>}
+            {found.draft.source_type && (
+              <span className={`source-badge ${found.draft.source_type}`}>
+                値の出どころ：{SOURCE_WORD[found.draft.source_type]}
+                {found.draft.as_of && `（${found.draft.as_of}時点）`}
+              </span>
+            )}
+            {!found.draft.source_type && found.draft.as_of && <span className="hint">情報の時点：{found.draft.as_of}</span>}
             {found.draft.confidence !== 'high' && <span className="hint strong">確かな値ではありません。確かめてから記録してください。</span>}
             {found.searched ? (
               found.sources.length > 0 ? (

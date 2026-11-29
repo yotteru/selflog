@@ -19,6 +19,8 @@
 //   ZANRYO_GEMINI_DAILY_LIMIT  … 省略時 100（無料枠の1日の上限 500 より十分少なく）
 //   ZANRYO_ALLOWED_ORIGINS     … 省略時 https://yotteru.github.io,http://localhost:5173
 //   ZANRYO_GEMINI_SEARCH       … 省略時 on。off にすると「名前で調べる」で Google 検索を使わない
+// 値の優先順位：公式サイト → 公式以外のサイト → AI の推定。どれを使ったか（source_type）も返す。
+// 検索で値が見つからなかった（すべて 0・読めない）ときは、AI の推定で1回だけやり直す。
 // 古い情報を避けるため、毎回「今日の日付」を伝え、検索の言葉に年を入れ、ページの日付が新しいものを使うよう頼む。
 // 値がいつ時点の情報か（as_of）も返す。検索せずに出した値は confidence を high にしない。
 //
@@ -181,7 +183,10 @@ export interface LookupDraft {
   confidence: 'low' | 'mid' | 'high';
   /** 値がいつ時点の情報か（例: 2026年10月）。分からなければ空 */
   as_of: string;
+  /** 値の出どころ：公式サイト / 公式以外のサイト / AI の推定 */
+  source_type: SourceType;
 }
+export type SourceType = 'official' | 'other_site' | 'ai';
 export interface Source {
   title: string;
   uri: string;
@@ -206,8 +211,9 @@ export const LOOKUP_SCHEMA = {
     price: { type: 'INTEGER', nullable: true },
     confidence: { type: 'STRING', enum: ['low', 'mid', 'high'] },
     as_of: STR,
+    source_type: { type: 'STRING', enum: ['official', 'other_site', 'ai'] },
   },
-  required: ['name', 'serving', 'kcal', 'p', 'f', 'c', 'confidence'],
+  required: ['name', 'serving', 'kcal', 'p', 'f', 'c', 'confidence', 'source_type'],
 };
 
 /** 日本時間の今日（例: 2026年11月28日）。Gemini は自分の知識の時点を「今」と思いこみやすいので、毎回伝える */
@@ -220,23 +226,28 @@ export function lookupPrompt(query: string, withSearch: boolean, today: string =
   const year = today.slice(0, 4);
   return (
     `今日は${today}（日本時間）です。\n` +
-    `次の食べ物・飲み物の、1人前の栄養成分を${withSearch ? '調べて' : '答えて'}ください：「${query}」\n` +
+    `次の食べ物・飲み物の、1人前の栄養成分（kcal・たんぱく質・脂質・炭水化物）を${withSearch ? '調べて' : '答えて'}ください：「${query}」\n` +
     (withSearch
-      ? '・知っている値でも、必ず Google 検索で今の情報を確かめてから答える。あなたの知識は古いことがある（リニューアル・量の変更・価格改定・終売）。\n' +
-        `・検索の言葉には「栄養成分」「${year}」や「最新」を入れ、公式サイトの今の栄養成分表・メニューのページを探す。\n` +
-        '・ページの日付（更新日・発売日・価格改定日）を見て、いちばん新しいものを使う。古い記事・まとめサイト・個人のブログより、公式の今のページを優先する。食い違うときは新しい方。\n' +
-        '・今は売っていない（終売・期間限定が終わった）なら、そのことを最初の文に書き、confidence を low にする。\n'
-      : '・検索なしで答えるので、あなたの知識が古い可能性がある。確かでないものは confidence を mid か low にする。\n') +
-    '・チェーン店や市販品なら、その会社の公式の栄養成分表の値を優先する。サイズの指定が無ければ標準（並・Mなど）にする。\n' +
+      ? '・値は、次の優先順位で決める。\n' +
+        '  1. 公式サイト：その会社・ブランドの公式の栄養成分表（source_type=official）。\n' +
+        '  2. 公式以外のサイト：カロリー計算サイト・食品成分データベース・お店の紹介記事などに載っている値（source_type=other_site）。\n' +
+        '  3. どちらにも無ければ、あなたの推定：一般的なレシピ・分量・日本食品標準成分表から見積もる（source_type=ai）。\n' +
+        '・公式サイトにカロリーしか無いなど一部しか無いときは、足りない値を下の順位で埋め、source_type は使った中でいちばん下の順位にする。\n' +
+        '・公式の情報が見つからないことは失敗ではない。見つからなくても、必ず 2 か 3 で kcal・p・f・c をすべて数値で埋める（本当に含まれない成分だけ 0）。\n' +
+        '・知っている値でも、必ず Google 検索で確かめる。あなたの知識は古いことがある（リニューアル・量の変更・価格改定）。\n' +
+        `・検索の言葉には「栄養成分」や「${year}」を入れる。同じ順位のページが食い違うときは、日付の新しい方を使う。\n`
+      : '・検索なしで答えるので、あなたの知識と推定で、kcal・p・f・c をすべて数値で埋める（source_type=ai。本当に含まれない成分だけ 0）。確かでないものは confidence を mid か low にする。\n') +
+    '・サイズの指定が無ければ標準（並・Mなど）にする。\n' +
     '・name は記録に使う短い名前。店名やブランドがあれば先頭に付け、サイズがあれば最後に付ける（例: 吉野家 牛丼 並盛、セブンイレブン ツナマヨおにぎり）。' +
     '質問の言葉や「カロリー」「教えて」などの余計な言葉は入れない。20文字くらいまで。\n' +
     '・serving は量（例: 1杯, 1個）、kcal、p（たんぱく質g）、f（脂質g）、c（炭水化物g。無ければ糖質＋食物繊維）。\n' +
     '・price は日本での今の税込価格（円・整数）。分からなければ null。\n' +
-    '・as_of は値がいつ時点の情報か（例: 2026年10月）。ページの日付から書く。分からなければ空文字。\n' +
-    '・確かな値なら confidence=high、推定なら mid か low。食べ物として特定できなければ name を空、数値は0、confidence=low。\n' +
+    '・as_of は値がいつ時点の情報か（例: 2026年10月）。分からなければ空文字。\n' +
+    '・confidence：公式サイトの値なら high、公式以外のサイトなら mid、推定なら low か mid。食べ物として特定できなければ name を空、数値は0、confidence=low。\n' +
     (withSearch
-      ? '・はじめに、どのページ（いつの情報か）に何と書いてあったかを1〜2文で書く（例: 吉野家の公式サイトの栄養成分表（2026年10月更新）では、牛丼並盛は635kcal。）。' +
-        'そのあとに次の形の JSON を書く（``` は書かない。JSON の後には何も書かない）：{"name":"","serving":"","kcal":0,"p":0,"f":0,"c":0,"price":null,"confidence":"low","as_of":""}'
+      ? '・はじめに、どのページ（公式か、公式以外か、推定か）に何と書いてあったかを1〜2文で書く（例: 吉野家の公式サイトの栄養成分表（2026年10月）では、牛丼並盛は635kcal。）。' +
+        'そのあとに次の形の JSON を書く（``` は書かない。JSON の後には何も書かない）：' +
+        '{"name":"","serving":"","kcal":0,"p":0,"f":0,"c":0,"price":null,"confidence":"low","as_of":"","source_type":"official"}'
       : '')
   );
 }
@@ -251,12 +262,18 @@ export function validateLookup(raw: unknown): LookupDraft | null {
   if (kcal == null || p == null || f == null || c == null) return null;
   const price = o.price == null || o.price === '' ? null : num(o.price, 0, 100_000);
   const confidence = o.confidence === 'high' || o.confidence === 'mid' ? o.confidence : 'low';
-  return { name: str(o.name, 40), serving: str(o.serving, 20), kcal, p, f, c, price: price == null ? null : Math.round(price), confidence, as_of: str(o.as_of, 20) };
+  const source_type: SourceType = o.source_type === 'official' || o.source_type === 'other_site' ? o.source_type : 'ai';
+  return { name: str(o.name, 40), serving: str(o.serving, 20), kcal, p, f, c, price: price == null ? null : Math.round(price), confidence, as_of: str(o.as_of, 20), source_type };
 }
 
-/** 検索せずに（Gemini の知識だけで）出した値は、古いことがあるので「確か」とは言わない */
+/** 値が1つも入っていない（すべて 0）。検索で見つからなかったときに起きるので、AI の推定でやり直す */
+export function isEmptyLookup(d: LookupDraft): boolean {
+  return d.kcal === 0 && d.p === 0 && d.f === 0 && d.c === 0;
+}
+
+/** 検索せずに（Gemini の知識だけで）出した値は、AI の推定として扱い、「確か」とは言わない */
 export function capConfidence(d: LookupDraft): LookupDraft {
-  return d.confidence === 'high' ? { ...d, confidence: 'mid' } : d;
+  return { ...d, source_type: 'ai', confidence: d.confidence === 'high' ? 'mid' : d.confidence };
 }
 
 /** 検索つきの返事は JSON 指定ができないので、文章の中から JSON を取り出す */
@@ -447,17 +464,19 @@ async function handle(req: Request): Promise<Response> {
         );
         if (r.status === 200) {
           const found = validateLookup(extractJsonLoose(r.body));
-          if (found) {
+          if (found && !isEmptyLookup(found)) {
             const queries = searchQueries(r.body);
-            // 検索つきで呼んでも、実際には検索せずに答えることがある。そのときは知識だけの値として扱う
+            // 検索つきで呼んでも、実際には検索せずに答えることがある。そのときは AI の推定として扱う
             const draft = queries.length > 0 ? found : capConfidence(found);
             return json(200, { ok: true, mode, draft, sources: extractSources(r.body), searched: true, searchQueries: queries.length, queries, model: lookupModel });
           }
-          return fail(200, 'failed', 'unreadable');
+          // 読めない・値が入っていない（検索で見つからなかった）ときは、AI の推定で1回だけやり直す
+          searchFailure = found ? 'search_no_values' : 'search_unreadable';
+        } else {
+          // 検索つきが失敗したら（検索が無料枠で使えない・検索の上限など）、検索なしで1回だけ呼ぶ。
+          // 同じ呼び出しを繰り返すのではなく、別の呼び出しを1回だけ試す。それも 429 なら止める。
+          searchFailure = `${lookupModel}:${r.status}:${errorHint(r.body)}`;
         }
-        // 検索つきが失敗したら（検索が無料枠で使えない・検索の上限など）、検索なしで1回だけ呼ぶ。
-        // 同じ呼び出しを繰り返すのではなく、別の呼び出しを1回だけ試す。それも 429 なら止める。
-        searchFailure = `${lookupModel}:${r.status}:${errorHint(r.body)}`;
         const again = await consume();
         if (again) return again;
       }
@@ -470,6 +489,7 @@ async function handle(req: Request): Promise<Response> {
         return r.status === 429 ? fail(200, 'rate_limited', detail) : fail(200, 'failed', detail);
       }
       const found = validateLookup(extractJson(r.body));
+      // それでも空なら、そのまま返す（画面で「見つかりませんでした」と出す）
       const draft = found && capConfidence(found);
       // 検索が使えなかった理由も返す（画面の「詳細」に出す。上限の名前やエラー文の先頭だけ）
       return draft ? json(200, { ok: true, mode, draft, sources: [], searched: false, searchError: searchFailure }) : fail(200, 'failed', 'unreadable');

@@ -540,3 +540,9 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 .bar { position: relative; }
 .bar-goal { position: absolute; left: 8%; right: 8%; border-top: 2px solid var(--ink); pointer-events: none; }
 .bars.many .bar-goal { left: 0; right: 0; border-top-width: 1.5px; }
+
+/* 名前で調べた値の出どころ */
+.source-badge { align-self: flex-start; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 3px 8px; }
+.source-badge.official { color: var(--accent); background: #eef2ff; }
+.source-badge.other_site { color: var(--ink); background: #f0f0ec; }
+.source-badge.ai { color: var(--over); background: #fff7ed; }
