@@ -203,7 +203,7 @@ export function PeriodScreen({ today, onOpenDay }: { today: string; onOpenDay: (
           <div className="chips" role="group" aria-label="ターゲット">
             {targets.map((t) => (
               <button key={t.target_id} type="button" className="chip" aria-pressed={t.target_id === target?.target_id} onClick={() => setSelected(t.target_id)}>
-                {t.key === 'kcal' ? 'kcal' : t.key === 'money' ? 'お金' : t.key ? t.key.toUpperCase() : t.name}
+                {t.key === 'kcal' ? 'kcal' : t.key === 'money' || isMoney(t) ? t.name : t.key ? t.key.toUpperCase() : t.name}
               </button>
             ))}
           </div>

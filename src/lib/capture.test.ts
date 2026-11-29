@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertAmount, convertBasis, describeRecord, labelRecord, photoRecord, toAmounts } from './capture';
+import { convertAmount, convertBasis, describeRecord, labelRecord, photoRecord, toAmounts, toAmountsWithMoney } from './capture';
 import type { SummaryItem } from './types';
 
 // モックと同じ例：100gあたり 540kcal / P6.4 / F33.8 / C53.2、1袋 = 60g
@@ -59,6 +59,12 @@ describe('toAmounts / describeRecord', () => {
   ] as SummaryItem[];
   it('ターゲットIDに割り当て、0は入れない', () => {
     expect(toAmounts({ kcal: 120, p: 0, money: 150 }, items)).toEqual({ k: 120, m: 150 });
+  });
+  it('お金は選んだ枠（交際費など）に入れる。選んでいなければ食費（key が money）', () => {
+    const withSocial = [...items, { target_id: 's', key: null, unit: '円' }] as SummaryItem[];
+    expect(toAmountsWithMoney({ kcal: 120, money: 3000 }, withSocial, 's')).toEqual({ k: 120, s: 3000 });
+    expect(toAmountsWithMoney({ money: 500 }, withSocial, null)).toEqual({ m: 500 });
+    expect(toAmountsWithMoney({ money: 0 }, withSocial, 's')).toEqual({});
   });
   it('説明文', () => {
     expect(describeRecord({ kcal: 243.4, p: 2.9, f: 15.2, c: 23.9, money: 1280 })).toBe('243kcal · P2.9 F15.2 C23.9 · ¥1,280');

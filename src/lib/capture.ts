@@ -54,6 +54,18 @@ export function toAmounts(v: Partial<Nutrients> & { money?: number }, items: Sum
   return out;
 }
 
+/**
+ * お金の分は、選んだお金の枠（食費・交際費・買い物など、単位が円のターゲット）に入れる。
+ * 選んでいなければ toAmounts のとおり（key が money のターゲット＝食費）
+ */
+export function toAmountsWithMoney(v: Partial<Nutrients> & { money?: number }, items: SummaryItem[], moneyTargetId: string | null): Amounts {
+  const out = toAmounts({ ...v, money: undefined }, items);
+  const m = v.money;
+  const target = items.find((i) => i.target_id === moneyTargetId) ?? items.find((i) => i.key === 'money');
+  if (target && typeof m === 'number' && Number.isFinite(m) && m > 0) out[target.target_id] = m;
+  return out;
+}
+
 export const round1 = r1;
 
 export function describeRecord(v: Partial<Nutrients> & { money?: number }): string {

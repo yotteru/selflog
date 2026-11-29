@@ -114,14 +114,16 @@ export function applyAmounts(items: SummaryItem[], delta: Amounts, sign: 1 | -1 
 }
 
 /** プリセットの説明：「120kcal · P24」「180kcal · ¥150」 */
-export function presetSub(amounts: Amounts, items: Pick<SummaryItem, 'target_id' | 'key'>[]): string {
+export function presetSub(amounts: Amounts, items: Pick<SummaryItem, 'target_id' | 'key' | 'unit'>[]): string {
   const by = (key: string) => {
     const t = items.find((i) => i.key === key);
     return t ? amounts[t.target_id] ?? 0 : 0;
   };
   const parts: string[] = [];
   if (by('kcal')) parts.push(`${fmt(by('kcal'))}kcal`);
-  if (by('money')) parts.push(`¥${fmt(by('money'))}`);
+  // お金はどの枠（食費・交際費など）でも足して出す
+  const money = items.filter((i) => isMoney(i)).reduce((a, i) => a + (amounts[i.target_id] ?? 0), 0);
+  if (money) parts.push(`¥${fmt(money)}`);
   else if (by('p')) parts.push(`P${fmt(by('p'))}`);
   return parts.join(' · ') || '—';
 }

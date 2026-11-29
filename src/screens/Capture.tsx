@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { estimate, type EstimateMode, type EstimateResult } from '../lib/api';
-import { convertAmount, convertBasis, describeRecord, labelRecord, photoRecord, round1, toAmounts, type Basis, type Nutrients } from '../lib/capture';
+import { convertAmount, convertBasis, describeRecord, labelRecord, photoRecord, round1, toAmountsWithMoney, type Basis, type Nutrients } from '../lib/capture';
 import { formatDayLong } from '../lib/dayKey';
+import { isMoney } from '../lib/display';
 import { cropToJpeg, loadImage, type CropRect } from '../lib/image';
 import type { Amounts, Entry, SummaryItem } from '../lib/types';
 import { Cropper } from '../components/Cropper';
@@ -104,6 +105,9 @@ export function Capture({
   const [unitGrams, setUnitGrams] = useState<number>(0);
   const [amount, setAmount] = useState(100);
   const [money, setMoney] = useState(0);
+  // お金を入れる枠（食費・交際費・買い物など）。最初は食費（key が money のターゲット）
+  const moneyTargets = items.filter((i) => isMoney(i));
+  const [moneyTarget, setMoneyTarget] = useState<string | null>(() => (items.find((i) => i.key === 'money') ?? moneyTargets[0])?.target_id ?? null);
   const [receiptItems, setReceiptItems] = useState<{ name: string; price: number }[]>([]);
   const [saveAsPreset, setSaveAsPreset] = useState(initialMode !== 'receipt');
 
@@ -216,7 +220,7 @@ export function Capture({
     return { ...n, money };
   }, [mode, vals, servings, basis, amount, money]);
 
-  const values = toAmounts(record, items);
+  const values = toAmountsWithMoney(record, items, moneyTarget);
   const empty = Object.keys(values).length === 0;
 
   async function submit() {
@@ -400,6 +404,18 @@ export function Capture({
             )}
 
             <NumField label={mode === 'receipt' ? '合計（円）' : '使ったお金（円・任意）'} value={money} onChange={setMoney} step="1" />
+            {moneyTargets.length > 1 && (
+              <div className="field">
+                お金を入れる枠
+                <div className="seg wrap" role="group" aria-label="お金を入れる枠">
+                  {moneyTargets.map((t) => (
+                    <button key={t.target_id} type="button" aria-pressed={moneyTarget === t.target_id} onClick={() => setMoneyTarget(t.target_id)} style={{ flex: 1 }}>
+                      {t.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="card row-between">

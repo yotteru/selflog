@@ -17,7 +17,7 @@ import {
   type Target,
   type WidgetTokenStatus,
 } from '../lib/api';
-import { fmt, presetSub, KIND_TAG, PERIOD_WORD } from '../lib/display';
+import { presetSub, KIND_TAG, PERIOD_WORD, withUnit } from '../lib/display';
 import { queue } from '../lib/queueInstance';
 import { move, renumber } from '../lib/reorder';
 import type { Period, SummaryItem } from '../lib/types';
@@ -213,8 +213,8 @@ function TargetsSection({ onChanged }: { onChanged: () => void }) {
                   {!t.active && <span className="tag">使っていない</span>}
                 </span>
                 <span className="meta">
-                  {PERIOD_WORD[t.period].label} {t.key === 'money' ? `¥${fmt(t.daily_goal)}` : `${fmt(t.daily_goal)}${t.unit}`}
-                  {t.period === 'day' && t.holiday_goal != null && `（休日 ${t.key === 'money' ? `¥${fmt(t.holiday_goal)}` : `${fmt(t.holiday_goal)}${t.unit}`}）`}
+                  {PERIOD_WORD[t.period].label} {withUnit(t, t.daily_goal)}
+                  {t.period === 'day' && t.holiday_goal != null && `（休日 ${withUnit(t, t.holiday_goal)}）`}
                 </span>
               </button>
               <UpDown label={t.name} first={i === 0} last={i === targets.length - 1} onUp={() => moveRow(i, -1)} onDown={() => moveRow(i, 1)} />

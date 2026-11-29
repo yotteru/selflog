@@ -92,5 +92,8 @@ group('presetSub', () => {
     expect(presetSub({ k: 180, m: 150 }, items)).toBe('180kcal · ¥150');
     expect(presetSub({ k: 120, p: 24 }, items)).toBe('120kcal · P24');
     expect(presetSub({}, items)).toBe('—');
+    // お金の枠が複数あれば足す
+    const more = [...items, item({ target_id: 's', key: null, unit: '円' })];
+    expect(presetSub({ k: 100, m: 150, s: 1000 }, more)).toBe('100kcal · ¥1,150');
   });
 });

@@ -13,7 +13,7 @@ export interface FieldTarget {
 
 function fieldLabel(i: FieldTarget): string {
   if (i.key === 'kcal') return 'kcal';
-  if (i.key === 'money') return 'お金（円）';
+  if (i.key === 'money' || i.unit === '円') return `${i.name}（円）`;
   if (i.key === 'p' || i.key === 'f' || i.key === 'c') return `${i.key.toUpperCase()}（${i.unit}）`;
   return i.unit ? `${i.name}（${i.unit}）` : i.name;
 }

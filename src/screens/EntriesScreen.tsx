@@ -1,7 +1,7 @@
 import { addDays, formatDayLabel } from '../lib/dayKey';
 import { dayBounds } from '../lib/days';
 import { useSwipe } from '../lib/useSwipe';
-import { fmt, withUnit } from '../lib/display';
+import { fmt, isMoney, withUnit } from '../lib/display';
 import type { Entry, SummaryItem } from '../lib/types';
 import { DayNav, DayTitle } from '../components/DayHeader';
 
@@ -63,7 +63,8 @@ export function EntriesScreen({
     canNext: !isToday,
   });
   const kcal = items.find((i) => i.key === 'kcal');
-  const money = items.find((i) => i.key === 'money');
+  // 使ったお金は、お金の枠（食費・交際費・買い物など）をすべて足した、その日の額
+  const spent = items.filter((i) => isMoney(i)).reduce((a, i) => a + (i.day_used ?? i.used ?? 0), 0);
   return (
     <div className="entries-screen swipe-area" ref={swipe.ref} {...swipe.handlers}>
       <DayTitle day={day} today={today} title={isToday ? '今日の記録' : `${formatDayLabel(day)}の記録`} />
@@ -80,7 +81,7 @@ export function EntriesScreen({
         </div>
         <div className="stat">
           <span>使った</span>
-          <strong>¥{fmt(money?.day_used ?? money?.used ?? 0)}</strong>
+          <strong>¥{fmt(spent)}</strong>
         </div>
         <div className="stat">
           <span>記録</span>
