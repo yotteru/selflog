@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampDay, dayBounds, dayTitle, daysWithQueuedAdds, missingBannerText, relativeLabel } from './days';
+import { clampDay, dayBounds, dayTitle, daysWithQueuedAdds, missingBannerText, recordedDate, relativeLabel } from './days';
 import type { Op } from './queue';
 
 describe('記録漏れのお知らせ（§3.5）', () => {
@@ -43,5 +43,16 @@ describe('daysWithQueuedAdds', () => {
       { type: 'delete', id: 'c', values: {} },
     ];
     expect([...daysWithQueuedAdds(ops)].sort()).toEqual(['2026-11-20', '2026-11-22']);
+  });
+});
+
+describe('記録一覧：あとから過去の日に記録したときの、記録した月日', () => {
+  it('記録先の日と同じ日（朝4:00の区切りで）に記録したなら出さない', () => {
+    expect(recordedDate('2026-11-28T12:00:00+09:00', '2026-11-28')).toBeNull();
+    // 翌朝3:00 はまだ前の日
+    expect(recordedDate('2026-11-29T03:00:00+09:00', '2026-11-28')).toBeNull();
+  });
+  it('違う日に記録したなら、記録した月日', () => {
+    expect(recordedDate('2026-11-29T09:15:00+09:00', '2026-11-27')).toBe('11/29');
   });
 });

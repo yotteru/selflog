@@ -1,5 +1,5 @@
 import { addDays, formatDayLabel } from '../lib/dayKey';
-import { dayBounds } from '../lib/days';
+import { dayBounds, recordedDate } from '../lib/days';
 import { useSwipe } from '../lib/useSwipe';
 import { fmt, isMoney, withUnit } from '../lib/display';
 import type { Entry, SummaryItem } from '../lib/types';
@@ -10,6 +10,7 @@ const SOURCE: Record<Entry['source'], string> = { preset: 'プリセット', pho
 function time(iso: string) {
   return new Date(iso).toLocaleTimeString('ja-JP', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Tokyo' });
 }
+
 
 function summaryOf(e: Entry, items: SummaryItem[]) {
   return items
@@ -101,7 +102,10 @@ export function EntriesScreen({
         ) : (
           entries.map((e) => (
             <button key={e.id} type="button" className="entry-row" onClick={() => onEdit(e)} disabled={e.pending}>
-              <span className="time">{time(e.recorded_at)}</span>
+              <span className="time">
+                {recordedDate(e.recorded_at, day) && <span className="rec-date">{recordedDate(e.recorded_at, day)}</span>}
+                {time(e.recorded_at)}
+              </span>
               <span className="main">
                 <span className="label">{e.label || '（名前なし）'}</span>
                 <span className="meta">{summaryOf(e, items)}</span>

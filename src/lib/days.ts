@@ -1,5 +1,5 @@
 // 日付まわりの画面ルール（§3.5, §5.3）
-import { addDays, diffDays, formatDayLabel } from './dayKey';
+import { addDays, dayKeyOf, diffDays, formatDayLabel } from './dayKey';
 import { opDay } from './overlay';
 import type { Op } from './queue';
 
@@ -63,4 +63,10 @@ export function rangeLabel(view: 'week' | 'month', from: string, to: string): st
     return `${y}年${m}月`;
   }
   return `${formatDayLabel(from)}〜 ${formatDayLabel(to)}`;
+}
+
+/** 記録した日が、記録先の日と違う（あとから過去の日に記録した）ときだけ、記録した月日（例: 11/29）。同じ日なら null */
+export function recordedDate(iso: string, day: string): string | null {
+  if (dayKeyOf(iso) === day) return null;
+  return new Date(iso).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Tokyo' });
 }

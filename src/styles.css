@@ -311,7 +311,8 @@ button { cursor: pointer; }
   border-bottom: 1px solid #efefea; padding: 8px 0; text-align: left; color: var(--ink);
 }
 .entry-row:last-child { border-bottom: none; }
-.entry-row .time { font-size: 12px; color: var(--sub); width: 40px; flex-shrink: 0; }
+.entry-row .time { font-size: 12px; color: var(--sub); width: 40px; flex-shrink: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.entry-row .time .rec-date { font-size: 11px; font-weight: 600; }
 .entry-row .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .entry-row .label { font-size: 14px; font-weight: 600; }
 .entry-row .meta { font-size: 12px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
