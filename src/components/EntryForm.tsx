@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FAILURE_TEXT, type LookupResult } from '../lib/api';
+import { isMoneyField, moneyChoice } from '../lib/money';
 import type { Amounts } from '../lib/types';
 import { Sheet } from './Sheet';
 
@@ -13,7 +14,7 @@ export interface FieldTarget {
 
 function fieldLabel(i: FieldTarget): string {
   if (i.key === 'kcal') return 'kcal';
-  if (i.key === 'money' || i.unit === '円') return `${i.name}（円）`;
+  if (isMoneyField(i)) return `${i.name}（円）`;
   if (i.key === 'p' || i.key === 'f' || i.key === 'c') return `${i.key.toUpperCase()}（${i.unit}）`;
   return i.unit ? `${i.name}（${i.unit}）` : i.name;
 }
@@ -64,6 +65,9 @@ export function EntryForm({
   const [vals, setVals] = useState<Record<string, string>>(() =>
     Object.fromEntries(items.map((i) => [i.target_id, initial?.values[i.target_id] ? String(initial.values[i.target_id]) : ''])),
   );
+  // お金は1つの欄にまとめ、枠（用途）はプルダウンで選ぶ
+  const [choice] = useState(() => moneyChoice(items, initial?.values));
+  const [moneyTarget, setMoneyTarget] = useState(choice?.selected ?? '');
   const [saveAsPreset, setSaveAsPreset] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -95,6 +99,12 @@ export function EntryForm({
           i.key === 'kcal' ? r.draft.kcal : i.key === 'p' ? r.draft.p : i.key === 'f' ? r.draft.f : i.key === 'c' ? r.draft.c : i.key === 'money' ? r.draft.price : null;
         if (v != null && v > 0) next[i.target_id] = String(v);
       }
+      // 値段は食費（key が money）に入れる。お金の欄をまとめているときは、枠も食費にする
+      const food = items.find((i) => i.key === 'money');
+      if (choice && food && r.draft.price != null && r.draft.price > 0) {
+        for (const id of choice.ids) if (id !== food.target_id) delete next[id];
+        setMoneyTarget(food.target_id);
+      }
       setVals(next);
       setFound(r);
       // 名前を整えた名前に置き換える（打った言葉は「元に戻す」で戻せる）
@@ -122,6 +132,8 @@ export function EntryForm({
 
   const values: Amounts = {};
   for (const [k, v] of Object.entries(vals)) {
+    // まとめた欄の値は、選んでいる枠（moneyTarget）の値として vals に持っている。ほかの枠は入れない
+    if (choice && choice.ids.includes(k) && k !== moneyTarget) continue;
     const n = Number(v);
     if (v !== '' && Number.isFinite(n) && n > 0) values[k] = n;
   }
@@ -230,7 +242,7 @@ export function EntryForm({
           </div>
         )}
         <div className="grid-fields">
-          {items.map((i) => (
+          {items.filter((i) => !choice || !choice.ids.includes(i.target_id)).map((i) => (
             <label className="field" key={i.target_id}>
               {fieldLabel(i)}
               <input
@@ -244,6 +256,39 @@ export function EntryForm({
             </label>
           ))}
         </div>
+        {choice && (
+          <div className="field">
+            お金（円）
+            <span className="money-row">
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                aria-label="お金（円）"
+                value={vals[moneyTarget] ?? ''}
+                onChange={(e) => setVals({ ...vals, [moneyTarget]: e.target.value })}
+              />
+              <select
+                aria-label="お金の用途"
+                value={moneyTarget}
+                onChange={(e) => {
+                  // 枠を変えても、入れた金額はそのまま新しい枠に移す
+                  const next = { ...vals, [e.target.value]: vals[moneyTarget] ?? '' };
+                  for (const id of choice.ids) if (id !== e.target.value) next[id] = '';
+                  setVals(next);
+                  setMoneyTarget(e.target.value);
+                }}
+              >
+                {choice.ids.map((id) => (
+                  <option key={id} value={id}>
+                    {items.find((i) => i.target_id === id)?.name}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </div>
+        )}
         {allowSaveAsPreset && (
           <label className="check">
             <input type="checkbox" checked={saveAsPreset} onChange={(e) => setSaveAsPreset(e.target.checked)} />

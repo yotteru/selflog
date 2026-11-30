@@ -547,3 +547,11 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 .source-badge.official { color: var(--accent); background: #eef2ff; }
 .source-badge.other_site { color: var(--ink); background: #f0f0ec; }
 .source-badge.ai { color: var(--over); background: #fff7ed; }
+
+/* お金の欄：金額と用途（プルダウン）を1行に */
+.money-row { display: flex; gap: 8px; }
+.money-row input { flex: 1; min-width: 0; }
+.money-row select, .money-select {
+  height: 44px; border: 1px solid var(--tag); border-radius: 10px; padding: 0 10px; font-size: 16px; background: #fff; color: var(--ink);
+}
+.money-row select { flex: 0 0 auto; max-width: 45%; }

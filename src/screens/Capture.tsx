@@ -405,16 +405,16 @@ export function Capture({
 
             <NumField label={mode === 'receipt' ? '合計（円）' : '使ったお金（円・任意）'} value={money} onChange={setMoney} step="1" />
             {moneyTargets.length > 1 && (
-              <div className="field">
-                お金を入れる枠
-                <div className="seg wrap" role="group" aria-label="お金を入れる枠">
+              <label className="field">
+                お金の用途
+                <select className="money-select" value={moneyTarget ?? ''} onChange={(e) => setMoneyTarget(e.target.value)}>
                   {moneyTargets.map((t) => (
-                    <button key={t.target_id} type="button" aria-pressed={moneyTarget === t.target_id} onClick={() => setMoneyTarget(t.target_id)} style={{ flex: 1 }}>
+                    <option key={t.target_id} value={t.target_id}>
                       {t.name}
-                    </button>
+                    </option>
                   ))}
-                </div>
-              </div>
+                </select>
+              </label>
             )}
           </section>
 
