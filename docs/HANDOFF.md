@@ -1,13 +1,13 @@
 # HANDOFF: 残量アプリ（selflog）の開発（2026-11-29）
 
 ## 現在地（1行）
-v1.1 のあとの細かい直し（今日の目安・お金の枠・名前で調べるの出どころ・記録一覧の月日など）まで main に反映済み（11/30 にお金の入力を1つの欄＋用途のプルダウンに）。流れは `docs/WORKLOG.md`。
+v1.1 のあとの細かい直し（今日の目安・お金の枠・名前で調べるの出どころ・記録一覧の月日など）まで main に反映済み（11/30 にお金の入力を1つの欄＋用途のプルダウン、プリセットの整理）。流れは `docs/WORKLOG.md`。
 
 ## 決定事項
 - 仕様の正本は `docs/CLAUDE_CODE_INSTRUCTIONS.md`（§5.5 が今の画面と動き、§5.6 がやめたこと（戻さない）、§3.3・§6 に今の形、§10 が決めたことと理由）。作業前に §5.5・§5.6 と `docs/WORKLOG.md` の新しい分を読む。手順と確認は `docs/setup-*.md`。入口は `README.md` — 理由: 役割を分けて重複させない。
 - セキュリティ・個人情報は `CLAUDE.md` が最優先。秘密の値と個人情報をリポジトリ・コミット・チャットに入れない。作者メールは `208667756+yotteru@users.noreply.github.com` だけ — 理由: リポジトリが公開。
 - Supabase は shiori と同じプロジェクト。DB は `zanryo` / `zanryo_private` スキーマ、関数は `zanryo-*`、シークレットは `ZANRYO_*` — 理由: 無料枠のプロジェクト数の上限。
-- DB の変更は `supabase/sql/` に番号を足した新しいファイル（次は `07_...sql`）で作り、利用者が SQL Editor で流す。流済みのファイルは書き換えない。各ファイルの先頭に二重実行の確認を入れる。`supabase db push` は使わない — 理由: shiori のマイグレーション履歴と混ざる。
+- DB の変更は `supabase/sql/` に番号を足した新しいファイル（次は `08_...sql`）で作り、利用者が SQL Editor で流す。流済みのファイルは書き換えない。各ファイルの先頭に二重実行の確認を入れる。`supabase db push` は使わない — 理由: shiori のマイグレーション履歴と混ざる。
 - 新しい関数は作ると誰でも実行できるので、ファイルの最後で `revoke` / `grant` を書く。書き込みは security definer の RPC、テーブルは RLS で本人だけ — 理由: 見えないことに頼らない。
 - アプリは、新しい SQL を流す前の DB でも動くようにする（無い列・関数はエラーにせず機能を隠す） — 理由: 反映（push）と SQL の実行の順番がずれるため。
 - Gemini は無料枠だけ（課金を有効にしない）。写真は `gemini-flash-lite-latest`、名前で調べる（検索つき）は `gemini-2.5-flash` — 理由: 無料の検索は Gemini 2.x だけ。
@@ -23,8 +23,8 @@ v1.1 のあとの細かい直し（今日の目安・お金の枠・名前で調
 - `docs/CLAUDE_CODE_INSTRUCTIONS.md` §10 の未決2件（円形の初期項目、記録直後の強制更新）は、ウィジェットの作り直しのときに決める。
 
 ## 次のアクション
-1. 利用者がやることは、今は無い（Edge Function の貼り直し・食費／交際費／買い物の設定は 11/29 に済み）。利用者の次の要望を聞く。
-2. 利用者の次の要望に取りかかる。作業ごとに：`npx tsc -p .` と `npm test`（今 198 件）→ 画面の変更は下の「画面の確かめ方」で iPhone 16 の大きさで見る → 文書を直す（`CLAUDE.md`「記録と整合性」の6つ。コードと同じコミットに入れる）→ 下の秘密の確認 → 作者メールを確かめてコミット → 2つのブランチに push。
+1. 利用者に `07_presets_organize.sql` を流したかを聞き、設定のプリセット（30日未使用・しまった・グループ）が動くか確かめてもらう。
+2. 利用者の次の要望に取りかかる。作業ごとに：`npx tsc -p .` と `npm test`（今 208 件）→ 画面の変更は下の「画面の確かめ方」で iPhone 16 の大きさで見る → 文書を直す（`CLAUDE.md`「記録と整合性」の6つ。コードと同じコミットに入れる）→ 下の秘密の確認 → 作者メールを確かめてコミット → 2つのブランチに push。
 3. コミットする前の秘密の確認（何も出なければよい）：`git grep -nIE "AIza[0-9A-Za-z_-]{20,}|sb_secret_|gmail\.com" -- . ':!package-lock.json'`
 
 ## 画面の確かめ方（リポジトリには入れていない）
@@ -34,7 +34,7 @@ v1.1 のあとの細かい直し（今日の目安・お金の枠・名前で調
 
 ## 資産
 - アプリ：`src/`（画面 `screens/`、部品 `components/`、ロジックとテスト `lib/`）。公開先 `https://yotteru.github.io/selflog/`。
-- DB：`supabase/sql/00〜06, 10, 99`（一覧は `supabase/sql/README.md`。利用者は 06 まで流済み）。テスト `supabase/tests/`（PGlite）。
+- DB：`supabase/sql/00〜07, 10, 99`（一覧は `supabase/sql/README.md`。利用者は 06 まで流済み、07 はまだ）。テスト `supabase/tests/`（PGlite）。
 - Edge Function：`supabase/functions/zanryo-estimate-nutrition/index.ts`、`zanryo-widget-summary/index.ts`（利用者がダッシュボードに貼って置く。変えたら貼り直しを頼む）。
 - 文書：`README.md`、`CLAUDE.md`、`docs/`（仕様・各段階の手順・受け入れ基準・メールの非公開・作業ログ `WORKLOG.md`・この引き継ぎ）。
 

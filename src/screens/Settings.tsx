@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   addTarget,
   clearLocalData,
+  archivePresets,
   deletePreset,
+  deletePresets,
   geminiUsageToday,
   issueWidgetToken,
   listPresets,
@@ -20,6 +22,7 @@ import {
 import { presetSub, KIND_TAG, PERIOD_WORD, withUnit } from '../lib/display';
 import { queue } from '../lib/queueInstance';
 import { move, renumber } from '../lib/reorder';
+import { isStale, matchPreset, presetGroups, sortPresets, usageText, STALE_DAYS, type PresetSort } from '../lib/presets';
 import type { Period, SummaryItem } from '../lib/types';
 import { EntryForm, type FieldTarget } from '../components/EntryForm';
 import { supabase } from '../lib/supabase';
@@ -33,7 +36,7 @@ function when(iso: string | null | undefined) {
 }
 
 const asField = (t: Target): FieldTarget => ({ target_id: t.id, key: t.key, name: t.name, unit: t.unit });
-const asSummary = (t: Target) => ({ target_id: t.id, key: t.key }) as SummaryItem;
+const asSummary = (t: Target) => ({ target_id: t.id, key: t.key, unit: t.unit }) as SummaryItem;
 
 function UpDown({ onUp, onDown, first, last, label }: { onUp: () => void; onDown: () => void; first: boolean; last: boolean; label: string }) {
   return (
@@ -156,7 +159,7 @@ function TargetSheet({ target, nextSort, onSaved, onClose }: { target: Target | 
             使う（外すと今日から表示しない。過去の日はそのまま）
           </label>
         )}
-        {keyed && <p className="hint">「{KEYED[target!.key!]}」は写真の読み取りや節約の計算で使うので、単位は変えられません。</p>}
+        {keyed && <p className="hint">「{target!.name || KEYED[target!.key!]}」は写真の読み取りや節約の計算で使うので、単位は変えられません。</p>}
         <p className="hint">目標や期間を変えると今日から反映されます。過去の日の目標は変わりません。</p>
         {error && <div className="error" role="alert">{error}</div>}
         <button className="primary" disabled={busy}>
@@ -244,16 +247,34 @@ function TargetsSection({ onChanged }: { onChanged: () => void }) {
 // プリセット（§5.4）
 // ---------------------------------------------------------------------------
 
+type PresetView = 'all' | 'stale' | 'archived';
+const SORT_WORD: Record<PresetSort, string> = { use: 'よく使う順', recent: '最近使った順', name: '名前順' };
+
+/**
+ * プリセットの整理（§5.5）：探す・並び順（よく使う順・最近使った順・名前順）・
+ * しばらく使っていないもの（30日以上）・しまったもの。まとめてしまう／戻す／削除。グループ。
+ * 07_presets_organize.sql を流す前は、探す・並び順・削除だけ。
+ */
 function PresetsSection() {
   const [presets, setPresets] = useState<PresetRow[] | null>(null);
+  const [organize, setOrganize] = useState(true);
   const [targets, setTargets] = useState<Target[]>([]);
   const [editing, setEditing] = useState<PresetRow | null>(null);
   const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<PresetSort>('use');
+  const [view, setView] = useState<PresetView>('all');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  // 直しているプリセットのグループ・しまうか
+  const [group, setGroup] = useState('');
+  const [archived, setArchived] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const [p, t] = await Promise.all([listPresets(), listTargets()]);
-      setPresets(p);
+      setPresets(p.rows);
+      setOrganize(p.organize);
       setTargets(t);
       setError('');
     } catch (e) {
@@ -264,17 +285,47 @@ function PresetsSection() {
 
   const active = targets.filter((t) => t.active);
   const summaryItems = targets.map(asSummary);
+  const now = Date.now();
+  const all = presets ?? [];
+  const inView = all.filter((p) => (view === 'archived' ? p.archived : !p.archived && (view === 'all' || isStale(p, now))));
+  const shown = sortPresets(inView.filter((p) => matchPreset(p, query)), sortBy);
+  const groups = presetGroups(all);
+  const counts = { stale: all.filter((p) => !p.archived && isStale(p, now)).length, archived: all.filter((p) => p.archived).length };
+  const selecting = view !== 'all';
+  const pickedIds = shown.filter((p) => picked.has(p.id)).map((p) => p.id);
 
-  async function moveRow(i: number, dir: -1 | 1) {
-    if (!presets) return;
-    const next = renumber(move(presets, i, dir));
-    const before = presets;
-    setPresets(next);
+  function changeView(v: PresetView) {
+    setView(v);
+    setPicked(new Set());
+  }
+
+  function togglePick(id: string) {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setPicked(next);
+  }
+
+  async function bulk(kind: 'archive' | 'restore' | 'delete') {
+    if (pickedIds.length === 0) return;
+    const n = pickedIds.length;
+    const msg =
+      kind === 'delete'
+        ? `選んだ ${n} 件のプリセットを削除しますか？\nこれまでの記録は消えません。削除すると元に戻せません。`
+        : kind === 'archive'
+          ? `選んだ ${n} 件のプリセットをしまいますか？\n＋の一覧に出なくなります（設定の「しまったもの」から戻せます）。`
+          : `選んだ ${n} 件のプリセットを戻しますか？`;
+    if (!window.confirm(msg)) return;
+    setBusy(true);
     try {
-      await reorder('presets', next, before);
+      if (kind === 'delete') await deletePresets(pickedIds);
+      else await archivePresets(pickedIds, kind === 'archive');
+      setPicked(new Set());
+      await load();
     } catch (e) {
       setError((e as Error).message);
-      setPresets(before);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -289,27 +340,99 @@ function PresetsSection() {
     }
   }
 
+  function openEdit(p: PresetRow) {
+    setGroup(p.group_name);
+    setArchived(p.archived);
+    setEditing(p);
+  }
+
   return (
     <section className="card settings-section" aria-labelledby="sec-presets">
       <h2 id="sec-presets">プリセット</h2>
-      <p className="hint">今日の画面のボタンは、よく使う順の上位3つ。「すべてのプリセット」はこの並び順です。</p>
+      <p className="hint">＋の「すべてのプリセット」は、よく使う順（直近60日の回数）。しまったものは出ません。</p>
+      {!organize && <p className="hint strong">「しまう」「グループ」「最後に使った日」は、DB の準備（supabase/sql/07_presets_organize.sql）のあとに使えます。</p>}
       {error && <div className="error">{error}</div>}
       {!presets ? (
         <div className="notice">読み込み中…</div>
-      ) : presets.length === 0 ? (
+      ) : all.length === 0 ? (
         <div className="notice">まだありません。記録するときに「プリセットに保存」で作れます。</div>
       ) : (
-        <ul className="settings-list">
-          {presets.map((p, i) => (
-            <li key={p.id}>
-              <button type="button" className="row-main" onClick={() => setEditing(p)}>
-                <span className="name">{p.label}</span>
-                <span className="meta">{presetSub(p.amounts, summaryItems)}</span>
+        <>
+          {organize && (
+            <div className="seg small" role="group" aria-label="表示">
+              <button type="button" aria-pressed={view === 'all'} onClick={() => changeView('all')} style={{ flex: 1 }}>
+                すべて
               </button>
-              <UpDown label={p.label} first={i === 0} last={i === presets.length - 1} onUp={() => moveRow(i, -1)} onDown={() => moveRow(i, 1)} />
-            </li>
-          ))}
-        </ul>
+              <button type="button" aria-pressed={view === 'stale'} onClick={() => changeView('stale')} style={{ flex: 1 }}>
+                {STALE_DAYS}日未使用（{counts.stale}）
+              </button>
+              <button type="button" aria-pressed={view === 'archived'} onClick={() => changeView('archived')} style={{ flex: 1 }}>
+                しまった（{counts.archived}）
+              </button>
+            </div>
+          )}
+          <div className="preset-tools">
+            <input className="preset-filter" aria-label="プリセットを探す" placeholder="名前・グループで探す" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <select className="money-select" aria-label="並び順" value={sortBy} onChange={(e) => setSortBy(e.target.value as PresetSort)}>
+              {(Object.keys(SORT_WORD) as PresetSort[]).map((k) => (
+                <option key={k} value={k}>
+                  {SORT_WORD[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+          {selecting && shown.length > 0 && (
+            <div className="row-between">
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => setPicked(pickedIds.length === shown.length ? new Set() : new Set(shown.map((p) => p.id)))}
+              >
+                {pickedIds.length === shown.length ? '選ぶのをやめる' : 'すべて選ぶ'}
+              </button>
+              <span className="hint">{pickedIds.length} 件を選択中</span>
+            </div>
+          )}
+          {shown.length === 0 ? (
+            <div className="notice">{query ? `「${query}」のプリセットはありません。` : view === 'stale' ? `${STALE_DAYS}日以上使っていないプリセットはありません。` : view === 'archived' ? 'しまったプリセットはありません。' : 'ありません。'}</div>
+          ) : (
+            <ul className="settings-list">
+              {shown.map((p) => (
+                <li key={p.id} className={p.archived ? 'inactive' : ''}>
+                  {selecting && (
+                    <input type="checkbox" className="pick" aria-label={`${p.label}を選ぶ`} checked={picked.has(p.id)} onChange={() => togglePick(p.id)} />
+                  )}
+                  <button type="button" className="row-main" onClick={() => openEdit(p)}>
+                    <span className="title-row">
+                      <span className="name">{p.label}</span>
+                      {p.group_name && <span className="tag">{p.group_name}</span>}
+                    </span>
+                    <span className="meta">
+                      {presetSub(p.amounts, summaryItems)}
+                      {organize && ` · ${usageText(p)}`}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {selecting && (
+            <div className="bulk-actions">
+              {view === 'stale' ? (
+                <button type="button" className="secondary" disabled={busy || pickedIds.length === 0} onClick={() => bulk('archive')}>
+                  まとめてしまう
+                </button>
+              ) : (
+                <button type="button" className="secondary" disabled={busy || pickedIds.length === 0} onClick={() => bulk('restore')}>
+                  まとめて戻す
+                </button>
+              )}
+              <button type="button" className="secondary danger" disabled={busy || pickedIds.length === 0} onClick={() => bulk('delete')}>
+                まとめて削除
+              </button>
+            </div>
+          )}
+        </>
       )}
       {editing && (
         <EntryForm
@@ -318,10 +441,34 @@ function PresetsSection() {
           title="プリセットを直す"
           submitLabel="保存する"
           requireLabel
+          extra={
+            organize && (
+              <>
+                <label className="field">
+                  グループ（空でもよい）
+                  <input list="preset-groups" value={group} maxLength={20} placeholder="例：コンビニ・外食・飲み物" onChange={(e) => setGroup(e.target.value)} />
+                  <datalist id="preset-groups">
+                    {groups.map((g) => (
+                      <option key={g} value={g} />
+                    ))}
+                  </datalist>
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
+                  しまう（＋の一覧に出さない。消さずに残す）
+                </label>
+              </>
+            )
+          }
           onSubmit={async (r) => {
             // 使っていないターゲットの値は、画面に出していないのでそのまま残す
             const kept = Object.fromEntries(Object.entries(editing.amounts).filter(([id]) => !active.some((t) => t.id === id)));
-            await savePreset({ id: editing.id, label: r.label, amounts: { ...kept, ...r.values } });
+            await savePreset({
+              id: editing.id,
+              label: r.label,
+              amounts: { ...kept, ...r.values },
+              ...(organize ? { group_name: group.trim(), archived } : {}),
+            });
             await load();
           }}
           onDelete={() => remove(editing)}

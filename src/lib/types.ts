@@ -54,6 +54,8 @@ export interface Preset {
   sort: number;
   amounts: Amounts;
   use_count: number;
+  /** グループ（空ならなし。07_presets_organize.sql を流す前は空） */
+  group_name?: string;
 }
 
 export interface Entry {

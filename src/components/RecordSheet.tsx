@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { EstimateMode } from '../lib/api';
 import { presetSub } from '../lib/display';
+import { presetGroups } from '../lib/presets';
 import type { Preset, SummaryItem } from '../lib/types';
 import { Sheet } from './Sheet';
 
@@ -35,7 +36,10 @@ export function RecordSheet({
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
-  const shown = filter.trim() ? presets.filter((p) => p.label.includes(filter.trim())) : presets;
+  // グループ（設定のプリセットで付ける）。空文字は「すべて」
+  const groups = presetGroups(presets);
+  const [group, setGroup] = useState('');
+  const shown = presets.filter((p) => (!group || p.group_name === group) && (!filter.trim() || p.label.includes(filter.trim())));
   return (
     <Sheet title="記録する" onClose={onClose}>
       <p className="hint">{dayLabel}に入ります</p>
@@ -71,13 +75,22 @@ export function RecordSheet({
         <strong style={{ fontSize: 14 }}>プリセット</strong>
         <span className="hint">よく使う順 · タップで記録</span>
       </div>
+      {groups.length > 0 && (
+        <div className="chips" role="group" aria-label="グループ">
+          {['', ...groups].map((g) => (
+            <button key={g || 'all'} type="button" className="chip" aria-pressed={group === g} onClick={() => setGroup(g)}>
+              {g || 'すべて'}
+            </button>
+          ))}
+        </div>
+      )}
       {presets.length > 8 && (
         <input className="preset-filter" aria-label="プリセットを探す" placeholder="プリセットを探す" value={filter} onChange={(e) => setFilter(e.target.value)} />
       )}
       {presets.length === 0 ? (
         <p className="hint">まだありません。記録するときに「プリセットに保存」で作れます。</p>
       ) : shown.length === 0 ? (
-        <p className="hint">「{filter}」のプリセットはありません。</p>
+        <p className="hint">{filter ? `「${filter}」のプリセットはありません。` : 'このグループのプリセットはありません。'}</p>
       ) : (
         <div className="sheet-presets">
           {shown.map((p) => (

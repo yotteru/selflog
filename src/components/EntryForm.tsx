@@ -44,6 +44,7 @@ export function EntryForm({
   deleteLabel = 'この記録を削除する',
   onLookup,
   autoLookup = false,
+  extra,
   onClose,
 }: {
   items: FieldTarget[];
@@ -59,6 +60,8 @@ export function EntryForm({
   onLookup?: (query: string) => Promise<LookupResult>;
   /** 開いたらすぐ「調べる」（＋記録のシートで言葉を入れて調べたとき） */
   autoLookup?: boolean;
+  /** 量の欄の下に足す欄（プリセットのグループ・しまう など） */
+  extra?: React.ReactNode;
   onClose: () => void;
 }) {
   const [label, setLabel] = useState(initial?.label ?? '');
@@ -289,6 +292,7 @@ export function EntryForm({
             </span>
           </div>
         )}
+        {extra}
         {allowSaveAsPreset && (
           <label className="check">
             <input type="checkbox" checked={saveAsPreset} onChange={(e) => setSaveAsPreset(e.target.checked)} />

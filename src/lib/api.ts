@@ -62,7 +62,8 @@ export async function fetchDay(day: string): Promise<DayData> {
       .eq('day_key', day)
       .is('deleted_at', null)
       .order('recorded_at', { ascending: false }),
-    supabase.rpc('presets_ranked'),
+    // 07_presets_organize.sql を流す前は presets_list が無いので、presets_ranked で読み直す（下）
+    supabase.rpc('presets_list'),
     supabase.from('day_status').select('confirmed_empty').eq('day_key', day).maybeSingle(),
     supabase.rpc('missing_days'),
     supabase.rpc('day_info', { p_day: day }),
@@ -87,7 +88,7 @@ export async function fetchDay(day: string): Promise<DayData> {
       ...e,
       values: Object.fromEntries(entry_values.map((v) => [v.target_id, num(v.amount)])),
     })),
-    presets: (check(presets) as Preset[]).map((p) => ({ ...p, use_count: num(p.use_count) })),
+    presets: await recordPresets(presets),
     confirmedEmpty: Boolean((check(status) as { confirmed_empty: boolean } | null)?.confirmed_empty),
     missingDays: (check(missing) as string[]).map(String).sort(),
     // 05_periods.sql を流す前は無い。そのときは目安を出さないだけにする
@@ -296,24 +297,64 @@ export async function reorder(table: 'targets' | 'presets', rows: { id: string }
   for (const r of results) if (r) check(r);
 }
 
+/** ＋の一覧に出すプリセット（しまったものは出さない）。presets_list が無ければ presets_ranked */
+async function recordPresets(r: { data: unknown; error: { message: string } | null }): Promise<Preset[]> {
+  if (r.error) {
+    const old = check(await supabase.rpc('presets_ranked')) as Preset[];
+    return old.map((p) => ({ ...p, use_count: num(p.use_count), group_name: '' }));
+  }
+  return (r.data as PresetRow[]).filter((p) => !p.archived).map((p) => ({ ...p, use_count: num(p.use_count), group_name: p.group_name ?? '' }));
+}
+
 export interface PresetRow {
   id: string;
   label: string;
   sort: number;
   amounts: Amounts;
+  /** 直近60日に使った回数 */
+  use_count: number;
+  /** 最後に使った時刻（使っていなければ null） */
+  last_used: string | null;
+  /** しまった（＋の一覧に出さない） */
+  archived: boolean;
+  /** グループ（空ならなし） */
+  group_name: string;
+  /** 作った時刻（07 を流す前は null） */
+  created_at: string | null;
 }
 
-export async function listPresets(): Promise<PresetRow[]> {
-  const r = await supabase.from('presets').select('id,label,sort,amounts').order('sort').order('label');
-  return check(r) as PresetRow[];
+/**
+ * 設定のプリセット一覧。organize が false なら 07_presets_organize.sql を流す前（しまう・グループ・最後に使った日は使えない）
+ */
+export async function listPresets(): Promise<{ rows: PresetRow[]; organize: boolean }> {
+  const r = await supabase.rpc('presets_list');
+  if (!r.error) {
+    const rows = (r.data as PresetRow[]).map((p) => ({ ...p, use_count: num(p.use_count), group_name: p.group_name ?? '', archived: Boolean(p.archived) }));
+    return { rows, organize: true };
+  }
+  const old = check(await supabase.rpc('presets_ranked')) as PresetRow[];
+  return { rows: old.map((p) => ({ ...p, use_count: num(p.use_count), last_used: null, archived: false, group_name: '', created_at: null })), organize: false };
 }
 
-export async function savePreset(p: Pick<PresetRow, 'id' | 'label' | 'amounts'>): Promise<void> {
-  check(await supabase.from('presets').update({ label: p.label, amounts: p.amounts }).eq('id', p.id));
+export async function savePreset(p: Pick<PresetRow, 'id' | 'label' | 'amounts'> & { group_name?: string; archived?: boolean }): Promise<void> {
+  const fields: Record<string, unknown> = { label: p.label, amounts: p.amounts };
+  if (p.group_name !== undefined) fields.group_name = p.group_name;
+  if (p.archived !== undefined) fields.archived = p.archived;
+  check(await supabase.from('presets').update(fields).eq('id', p.id));
 }
 
 export async function deletePreset(id: string): Promise<void> {
   check(await supabase.from('presets').delete().eq('id', id));
+}
+
+/** まとめて削除（これまでの記録は消えない） */
+export async function deletePresets(ids: string[]): Promise<void> {
+  if (ids.length) check(await supabase.from('presets').delete().in('id', ids));
+}
+
+/** まとめてしまう／戻す */
+export async function archivePresets(ids: string[], archived: boolean): Promise<void> {
+  if (ids.length) check(await supabase.from('presets').update({ archived }).in('id', ids));
 }
 
 export interface WidgetTokenStatus {
