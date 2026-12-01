@@ -77,7 +77,7 @@ SQL Editor で `supabase/sql/05_periods.sql` を実行する（1回だけ。**�
 
 ### やること（1回だけ）
 
-1. Supabase の **SQL Editor** で `supabase/sql/07_presets_organize.sql` の中身を全部貼り付けて **Run**（**まだ**）。
+1. Supabase の **SQL Editor** で `supabase/sql/07_presets_organize.sql` の中身を全部貼り付けて **Run**（**済み**）。
    - 「Success」と出ればOK。もう一度流すと「すでに実行済みです」と出て止まる。
    - 流す前でも、設定のプリセットで「探す」「並び順」「削除」は使える（しまう・グループ・最後に使った日が出ないだけ）。
 

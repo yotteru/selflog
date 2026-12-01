@@ -23,7 +23,7 @@ v1.1 のあとの細かい直し（今日の目安・お金の枠・名前で調
 - `docs/CLAUDE_CODE_INSTRUCTIONS.md` §10 の未決2件（円形の初期項目、記録直後の強制更新）は、ウィジェットの作り直しのときに決める。
 
 ## 次のアクション
-1. 利用者に `07_presets_organize.sql` を流したかを聞き、設定のプリセット（30日未使用・しまった・グループ）が動くか確かめてもらう。
+1. 利用者に、設定のプリセット（30日未使用・しまった・グループ）が実機で動いたかを聞き、不具合があれば直す（`07_presets_organize.sql` は 12/1 に流済み）。
 2. 利用者の次の要望に取りかかる。作業ごとに：`npx tsc -p .` と `npm test`（今 208 件）→ 画面の変更は下の「画面の確かめ方」で iPhone 16 の大きさで見る → 文書を直す（`CLAUDE.md`「記録と整合性」の6つ。コードと同じコミットに入れる）→ 下の秘密の確認 → 作者メールを確かめてコミット → 2つのブランチに push。
 3. コミットする前の秘密の確認（何も出なければよい）：`git grep -nIE "AIza[0-9A-Za-z_-]{20,}|sb_secret_|gmail\.com" -- . ':!package-lock.json'`
 
@@ -34,7 +34,7 @@ v1.1 のあとの細かい直し（今日の目安・お金の枠・名前で調
 
 ## 資産
 - アプリ：`src/`（画面 `screens/`、部品 `components/`、ロジックとテスト `lib/`）。公開先 `https://yotteru.github.io/selflog/`。
-- DB：`supabase/sql/00〜07, 10, 99`（一覧は `supabase/sql/README.md`。利用者は 06 まで流済み、07 はまだ）。テスト `supabase/tests/`（PGlite）。
+- DB：`supabase/sql/00〜07, 10, 99`（一覧は `supabase/sql/README.md`。利用者は 07 まで流済み）。テスト `supabase/tests/`（PGlite）。
 - Edge Function：`supabase/functions/zanryo-estimate-nutrition/index.ts`、`zanryo-widget-summary/index.ts`（利用者がダッシュボードに貼って置く。変えたら貼り直しを頼む）。
 - 文書：`README.md`、`CLAUDE.md`、`docs/`（仕様・各段階の手順・受け入れ基準・メールの非公開・作業ログ `WORKLOG.md`・この引き継ぎ）。
 
