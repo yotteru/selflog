@@ -34,7 +34,7 @@ v1.1 のあとの細かい直し（今日の目安・お金の枠・名前で調
 
 ## 資産
 - アプリ：`src/`（画面 `screens/`、部品 `components/`、ロジックとテスト `lib/`）。公開先 `https://yotteru.github.io/selflog/`。
-- DB：`supabase/sql/00〜07, 10, 99`（一覧は `supabase/sql/README.md`。利用者は 06 まで流済み。07 は別のプロジェクトに流した見込みで、流し直しを依頼中（WORKLOG 12/1））。テスト `supabase/tests/`（PGlite）。
+- DB：`supabase/sql/00〜07, 10, 99`（一覧は `supabase/sql/README.md`。利用者は 07 まで流済み（07 は 12/2 に流し直し。WORKLOG 12/1））。テスト `supabase/tests/`（PGlite）。
 - Edge Function：`supabase/functions/zanryo-estimate-nutrition/index.ts`、`zanryo-widget-summary/index.ts`（利用者がダッシュボードに貼って置く。変えたら貼り直しを頼む）。
 - 文書：`README.md`、`CLAUDE.md`、`docs/`（仕様・各段階の手順・受け入れ基準・メールの非公開・作業ログ `WORKLOG.md`・この引き継ぎ）。
 
