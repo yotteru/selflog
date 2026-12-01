@@ -326,14 +326,17 @@ export interface PresetRow {
 /**
  * 設定のプリセット一覧。organize が false なら 07_presets_organize.sql を流す前（しまう・グループ・最後に使った日は使えない）
  */
-export async function listPresets(): Promise<{ rows: PresetRow[]; organize: boolean }> {
+export async function listPresets(): Promise<{ rows: PresetRow[]; organize: boolean; detail?: string }> {
   const r = await supabase.rpc('presets_list');
   if (!r.error) {
     const rows = (r.data as PresetRow[]).map((p) => ({ ...p, use_count: num(p.use_count), group_name: p.group_name ?? '', archived: Boolean(p.archived) }));
     return { rows, organize: true };
   }
+  // 使えなかった理由の手がかり（エラーの番号と文の先頭。秘密の値や記録の中身は含まれない）
+  const e = r.error as { code?: string; message: string };
+  const detail = `${e.code ?? ''} ${e.message}`.trim().slice(0, 120);
   const old = check(await supabase.rpc('presets_ranked')) as PresetRow[];
-  return { rows: old.map((p) => ({ ...p, use_count: num(p.use_count), last_used: null, archived: false, group_name: '', created_at: null })), organize: false };
+  return { rows: old.map((p) => ({ ...p, use_count: num(p.use_count), last_used: null, archived: false, group_name: '', created_at: null })), organize: false, detail };
 }
 
 export async function savePreset(p: Pick<PresetRow, 'id' | 'label' | 'amounts'> & { group_name?: string; archived?: boolean }): Promise<void> {

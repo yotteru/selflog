@@ -258,6 +258,7 @@ const SORT_WORD: Record<PresetSort, string> = { use: 'よく使う順', recent: 
 function PresetsSection() {
   const [presets, setPresets] = useState<PresetRow[] | null>(null);
   const [organize, setOrganize] = useState(true);
+  const [organizeDetail, setOrganizeDetail] = useState('');
   const [targets, setTargets] = useState<Target[]>([]);
   const [editing, setEditing] = useState<PresetRow | null>(null);
   const [error, setError] = useState('');
@@ -275,6 +276,7 @@ function PresetsSection() {
       const [p, t] = await Promise.all([listPresets(), listTargets()]);
       setPresets(p.rows);
       setOrganize(p.organize);
+      setOrganizeDetail(p.detail ?? '');
       setTargets(t);
       setError('');
     } catch (e) {
@@ -350,7 +352,12 @@ function PresetsSection() {
     <section className="card settings-section" aria-labelledby="sec-presets">
       <h2 id="sec-presets">プリセット</h2>
       <p className="hint">＋の「すべてのプリセット」は、よく使う順（直近60日の回数）。しまったものは出ません。</p>
-      {!organize && <p className="hint strong">「しまう」「グループ」「最後に使った日」は、DB の準備（supabase/sql/07_presets_organize.sql）のあとに使えます。</p>}
+      {!organize && (
+        <p className="hint strong">
+          「しまう」「グループ」「最後に使った日」は、DB の準備（supabase/sql/07_presets_organize.sql）のあとに使えます。
+          {organizeDetail && <span className="detail">（詳細：{organizeDetail}）</span>}
+        </p>
+      )}
       {error && <div className="error">{error}</div>}
       {!presets ? (
         <div className="notice">読み込み中…</div>

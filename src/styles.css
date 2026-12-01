@@ -564,3 +564,5 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 .bulk-actions { display: flex; gap: 8px; }
 .bulk-actions .secondary { flex: 1; }
 .seg.small button { min-height: 32px; }
+
+.hint .detail { display: block; font-weight: 400; color: var(--sub); word-break: break-all; }
