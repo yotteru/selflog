@@ -403,19 +403,32 @@ export function Capture({
               </ul>
             )}
 
-            <NumField label={mode === 'receipt' ? '合計（円）' : '使ったお金（円・任意）'} value={money} onChange={setMoney} step="1" />
-            {moneyTargets.length > 1 && (
-              <label className="field">
-                お金の用途
-                <select className="money-select" value={moneyTarget ?? ''} onChange={(e) => setMoneyTarget(e.target.value)}>
-                  {moneyTargets.map((t) => (
-                    <option key={t.target_id} value={t.target_id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <div className="field">
+              {mode === 'receipt' ? '合計（円）' : '使ったお金（円・任意）'}
+              <span className="money-row">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  aria-label={mode === 'receipt' ? '合計（円）' : '使ったお金（円）'}
+                  value={money || ''}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    setMoney(Number.isFinite(n) && n >= 0 ? n : 0);
+                  }}
+                />
+                {moneyTargets.length > 1 && (
+                  <select aria-label="お金の用途" value={moneyTarget ?? ''} onChange={(e) => setMoneyTarget(e.target.value)}>
+                    {moneyTargets.map((t) => (
+                      <option key={t.target_id} value={t.target_id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </span>
+            </div>
           </section>
 
           <section className="card row-between">

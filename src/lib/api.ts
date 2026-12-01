@@ -355,6 +355,16 @@ export async function deletePresets(ids: string[]): Promise<void> {
   if (ids.length) check(await supabase.from('presets').delete().in('id', ids));
 }
 
+/** まとめてグループに入れる（空文字ならグループを外す） */
+export async function setPresetsGroup(ids: string[], group: string): Promise<void> {
+  if (ids.length) check(await supabase.from('presets').update({ group_name: group }).in('id', ids));
+}
+
+/** グループの名前を変える（そのグループのプリセットすべて）。空文字ならグループを外す */
+export async function renamePresetGroup(from: string, to: string): Promise<void> {
+  check(await supabase.from('presets').update({ group_name: to }).eq('group_name', from));
+}
+
 /** まとめてしまう／戻す */
 export async function archivePresets(ids: string[], archived: boolean): Promise<void> {
   if (ids.length) check(await supabase.from('presets').update({ archived }).in('id', ids));

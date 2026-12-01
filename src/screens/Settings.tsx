@@ -5,6 +5,8 @@ import {
   archivePresets,
   deletePreset,
   deletePresets,
+  renamePresetGroup,
+  setPresetsGroup,
   geminiUsageToday,
   issueWidgetToken,
   listPresets,
@@ -115,11 +117,25 @@ function TargetSheet({ target, nextSort, onSaved, onClose }: { target: Target | 
           </div>
         </div>
         <p className="hint">{PERIOD_HINT[period]}</p>
-        <div className="grid-fields two">
+        <div className={`grid-fields ${period === 'day' ? '' : 'two'}`}>
           <label className="field">
             {PERIOD_WORD[period].label}の目標
             <input type="number" inputMode="decimal" min="0" step="any" value={goal} onChange={(e) => setGoal(e.target.value)} />
           </label>
+          {period === 'day' && (
+            <label className="field">
+              休日の目標
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                value={holidayGoal}
+                placeholder={goal || '平日と同じ'}
+                onChange={(e) => setHolidayGoal(e.target.value)}
+              />
+            </label>
+          )}
           <label className="field">
             単位
             <input value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={10} disabled={keyed} />
@@ -127,18 +143,7 @@ function TargetSheet({ target, nextSort, onSaved, onClose }: { target: Target | 
         </div>
         {period === 'day' && (
           <>
-            <label className="field">
-              休日の目標（土日祝。平日と同じなら空欄）
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                value={holidayGoal}
-                placeholder={goal ? `空欄なら ${goal}` : '空欄なら平日と同じ'}
-                onChange={(e) => setHolidayGoal(e.target.value)}
-              />
-            </label>
+            <p className="hint">休日の目標は土日祝の目標。空欄なら平日と同じ。</p>
             <p className="hint">有給や休日出勤の日は、ホームの日付の横の「平日／休日」をタップして切り替えられます。</p>
           </>
         )}
@@ -247,6 +252,45 @@ function TargetsSection({ onChanged }: { onChanged: () => void }) {
 // プリセット（§5.4）
 // ---------------------------------------------------------------------------
 
+/**
+ * プリセットのグループを選ぶ：「なし」・今あるグループ・「＋ 新しいグループ…」（選んだら名前を入れる欄が出る）
+ */
+function GroupPicker({ value, groups, onChange }: { value: string; groups: string[]; onChange: (g: string) => void }) {
+  const [typing, setTyping] = useState(false);
+  const known = !value || groups.includes(value);
+  return (
+    <div className="field">
+      グループ
+      <select
+        className="money-select"
+        aria-label="グループ"
+        value={typing || !known ? '__new__' : value}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === '__new__') {
+            setTyping(true);
+            onChange('');
+          } else {
+            setTyping(false);
+            onChange(v);
+          }
+        }}
+      >
+        <option value="">なし</option>
+        {groups.map((g) => (
+          <option key={g} value={g}>
+            {g}
+          </option>
+        ))}
+        <option value="__new__">＋ 新しいグループ…</option>
+      </select>
+      {(typing || !known) && (
+        <input aria-label="新しいグループの名前" value={value} maxLength={20} placeholder="例：コンビニ・外食・飲み物" onChange={(e) => onChange(e.target.value)} autoFocus />
+      )}
+    </div>
+  );
+}
+
 type PresetView = 'all' | 'stale' | 'archived';
 const SORT_WORD: Record<PresetSort, string> = { use: 'よく使う順', recent: '最近使った順', name: '名前順' };
 
@@ -266,6 +310,8 @@ function PresetsSection() {
   const [sortBy, setSortBy] = useState<PresetSort>('use');
   const [view, setView] = useState<PresetView>('all');
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // 「すべて」で選ぶとき（まとめてグループに入れる・しまう・削除）
+  const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   // 直しているプリセットのグループ・しまうか
   const [group, setGroup] = useState('');
@@ -293,12 +339,50 @@ function PresetsSection() {
   const shown = sortPresets(inView.filter((p) => matchPreset(p, query)), sortBy);
   const groups = presetGroups(all);
   const counts = { stale: all.filter((p) => !p.archived && isStale(p, now)).length, archived: all.filter((p) => p.archived).length };
-  const selecting = view !== 'all';
+  const selecting = view !== 'all' || choosing;
   const pickedIds = shown.filter((p) => picked.has(p.id)).map((p) => p.id);
 
   function changeView(v: PresetView) {
     setView(v);
+    setChoosing(false);
     setPicked(new Set());
+  }
+
+  /** 選んだプリセットをまとめてグループに入れる（空文字なら外す） */
+  async function bulkGroup(g: string) {
+    if (pickedIds.length === 0) return;
+    setBusy(true);
+    try {
+      await setPresetsGroup(pickedIds, g);
+      setPicked(new Set());
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function renameGroup(from: string) {
+    const to = window.prompt(`グループ「${from}」の新しい名前（20文字まで）`, from)?.trim();
+    if (to == null || to === '' || to === from) return;
+    if (to.length > 20) return setError('グループの名前は20文字までです');
+    try {
+      await renamePresetGroup(from, to);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function removeGroup(from: string) {
+    if (!window.confirm(`グループ「${from}」を外しますか？\nプリセットは消えません（グループなしになります）。`)) return;
+    try {
+      await renamePresetGroup(from, '');
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   function togglePick(id: string) {
@@ -388,6 +472,11 @@ function PresetsSection() {
               ))}
             </select>
           </div>
+          {organize && view === 'all' && shown.length > 0 && (
+            <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => { setChoosing(!choosing); setPicked(new Set()); }}>
+              {choosing ? '選ぶのを終える' : '選んでまとめて整理する（グループ・しまう・削除）'}
+            </button>
+          )}
           {selecting && shown.length > 0 && (
             <div className="row-between">
               <button
@@ -395,7 +484,7 @@ function PresetsSection() {
                 className="link-btn"
                 onClick={() => setPicked(pickedIds.length === shown.length ? new Set() : new Set(shown.map((p) => p.id)))}
               >
-                {pickedIds.length === shown.length ? '選ぶのをやめる' : 'すべて選ぶ'}
+                {pickedIds.length === shown.length ? '選択をすべて外す' : 'すべて選ぶ'}
               </button>
               <span className="hint">{pickedIds.length} 件を選択中</span>
             </div>
@@ -423,7 +512,40 @@ function PresetsSection() {
               ))}
             </ul>
           )}
-          {selecting && (
+          {selecting && view === 'all' && (
+            <div className="bulk-actions wrap">
+              <select
+                className="money-select"
+                aria-label="まとめてグループに入れる"
+                value=""
+                disabled={busy || pickedIds.length === 0}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === '__new__') {
+                    const g = window.prompt('新しいグループの名前（20文字まで）')?.trim();
+                    if (g) void bulkGroup(g.slice(0, 20));
+                  } else if (v === '__none__') void bulkGroup('');
+                  else if (v) void bulkGroup(v);
+                }}
+              >
+                <option value="">グループに入れる…</option>
+                {groups.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+                <option value="__new__">＋ 新しいグループ…</option>
+                <option value="__none__">グループを外す</option>
+              </select>
+              <button type="button" className="secondary" disabled={busy || pickedIds.length === 0} onClick={() => bulk('archive')}>
+                しまう
+              </button>
+              <button type="button" className="secondary danger" disabled={busy || pickedIds.length === 0} onClick={() => bulk('delete')}>
+                削除
+              </button>
+            </div>
+          )}
+          {selecting && view !== 'all' && (
             <div className="bulk-actions">
               {view === 'stale' ? (
                 <button type="button" className="secondary" disabled={busy || pickedIds.length === 0} onClick={() => bulk('archive')}>
@@ -441,6 +563,27 @@ function PresetsSection() {
           )}
         </>
       )}
+      {organize && groups.length > 0 && (
+        <details className="group-manage">
+          <summary>グループ（{groups.length}）：名前を変える・外す</summary>
+          <ul className="settings-list">
+            {groups.map((g) => (
+              <li key={g}>
+                <span className="row-main static">
+                  <span className="name">{g}</span>
+                  <span className="meta">{all.filter((p) => p.group_name === g).length} 件</span>
+                </span>
+                <button type="button" className="link-btn" onClick={() => renameGroup(g)}>
+                  名前を変える
+                </button>
+                <button type="button" className="link-btn danger" onClick={() => removeGroup(g)}>
+                  外す
+                </button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {editing && (
         <EntryForm
           items={active.map(asField)}
@@ -451,15 +594,7 @@ function PresetsSection() {
           extra={
             organize && (
               <>
-                <label className="field">
-                  グループ（空でもよい）
-                  <input list="preset-groups" value={group} maxLength={20} placeholder="例：コンビニ・外食・飲み物" onChange={(e) => setGroup(e.target.value)} />
-                  <datalist id="preset-groups">
-                    {groups.map((g) => (
-                      <option key={g} value={g} />
-                    ))}
-                  </datalist>
-                </label>
+                <GroupPicker value={group} groups={groups} onChange={setGroup} />
                 <label className="check">
                   <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
                   しまう（＋の一覧に出さない。消さずに残す）

@@ -550,11 +550,11 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 
 /* お金の欄：金額と用途（プルダウン）を1行に */
 .money-row { display: flex; gap: 8px; }
-.money-row input { flex: 1; min-width: 0; }
+.money-row input { flex: 0 1 9.5em; min-width: 0; }
 .money-row select, .money-select {
   height: 44px; border: 1px solid var(--tag); border-radius: 10px; padding: 0 10px; font-size: 16px; background: #fff; color: var(--ink);
 }
-.money-row select { flex: 0 0 auto; max-width: 45%; }
+.money-row select { flex: 0 1 auto; min-width: 0; max-width: 50%; }
 
 /* 設定のプリセットの整理 */
 .preset-tools { display: flex; gap: 8px; }
@@ -566,3 +566,10 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 .seg.small button { min-height: 32px; }
 
 .hint .detail { display: block; font-weight: 400; color: var(--sub); word-break: break-all; }
+
+.group-manage { font-size: 13px; }
+.group-manage summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 36px; display: flex; align-items: center; }
+.row-main.static { cursor: default; }
+.bulk-actions .money-select { flex: 1.4; min-width: 0; }
+.bulk-actions.wrap { flex-wrap: wrap; }
+.bulk-actions.wrap .money-select { flex: 1 1 100%; }

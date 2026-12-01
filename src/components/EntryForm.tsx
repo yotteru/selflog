@@ -244,7 +244,7 @@ export function EntryForm({
             </span>
           </div>
         )}
-        <div className="grid-fields">
+        <div className="grid-fields four">
           {items.filter((i) => !choice || !choice.ids.includes(i.target_id)).map((i) => (
             <label className="field" key={i.target_id}>
               {fieldLabel(i)}
