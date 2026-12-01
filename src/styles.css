@@ -588,3 +588,15 @@ summary.preset-group-head::-webkit-details-marker { display: none; }
 summary.preset-group-head::before { content: '▸'; color: var(--sub); font-size: 12px; width: 10px; }
 details[open] > summary.preset-group-head::before { content: '▾'; }
 .preset-group .sheet-presets { margin-bottom: 6px; }
+
+/* 棒グラフ（折れ線と同じ目盛り・見た目） */
+.bc-goal { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.bc-missing { fill: none; stroke: #b9b9b2; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.bc-value { font-size: 9.5px; fill: var(--ink); font-family: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bc-value.over { fill: var(--over); }
+.bar-col.tap { cursor: pointer; }
+.lc-tick.today { fill: var(--accent); font-weight: 700; }
+.lc-key .k-box { width: 10px; height: 10px; border-radius: 2px; }
+.lc-key .k-goal { width: 14px; border-top: 2px solid var(--ink); }
+.lc-key .k-missing { width: 10px; height: 10px; border: 1.5px dashed #b9b9b2; border-radius: 2px; }
+.lc-key.sub { color: var(--sub); }

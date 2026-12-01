@@ -8,14 +8,6 @@ const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
 
 export const amount = (t: { key: string | null; unit: string }, n: number) => (isMoney(t) ? `¥${fmt(n)}` : `${fmt(n)}${t.unit}`);
 
-const BAR_COLOR: Record<DayStatus, string> = {
-  ok: COLORS.accent,
-  ng: COLORS.over,
-  missing: 'transparent',
-  today: '#93B4FF',
-  future: 'transparent',
-};
-
 const STATUS_WORD = (reach: boolean): Record<DayStatus, string> => ({
   ok: reach ? '達成' : '目標内',
   ng: reach ? '届かず' : '超過',
@@ -24,7 +16,19 @@ const STATUS_WORD = (reach: boolean): Record<DayStatus, string> => ({
   future: '',
 });
 
-/** 日ごとの量の棒グラフ（点線は1日の目標）。タップでその日を開く */
+/** 棒の上に出す短い数（1万以上は「1.2万」） */
+function shortNum(v: number): string {
+  if (v >= 10000) return `${Math.round((v / 10000) * 10) / 10}万`;
+  return fmt(v);
+}
+
+/**
+ * 日ごとの量の棒グラフ（折れ線と同じ目盛り・同じ見た目）。タップでその日を開く。
+ * - 棒ごとに、その日の目標の黒い短い線（休日の目標が違う日はその高さ）。どのターゲットも同じ形
+ * - 上限型で目標を超えた日は、目標までを青、超えた分をオレンジで積む
+ * - 到達型で届かなかった日は薄い青。今日（途中）は薄い青。未記録は点線の枠。まだ来ていない日は目標の線だけ
+ * - 週は棒の上に量を小さく出す（月は混むので出さない）
+ */
 export function BarChart({
   result,
   target,
@@ -37,45 +41,98 @@ export function BarChart({
   onOpenDay: (day: string) => void;
 }) {
   const days = result.days;
-  const max = Math.max(1, ...days.map((d) => d.used), ...days.map((d) => d.dailyGoal * 1.25));
-  const many = days.length > 7;
-  const goalAt = ((days.find((d) => d.dailyGoal)?.dailyGoal ?? 0) / max) * 100;
-  // 休日の目標などで、日によって目標が違うときは、棒ごとに目標の印を出す
-  const varies = new Set(days.map((d) => d.dailyGoal)).size > 1;
-  const words = STATUS_WORD(target.kind === 'reach');
+  const n = days.length;
+  const many = n > 7;
+  const reach = target.kind === 'reach';
+  const maxY = Math.max(1, ...days.map((d) => (d.status === 'future' || d.status === 'missing' ? 0 : d.used)), ...days.map((d) => d.dailyGoal)) * 1.08;
+  const ticks = niceTicks(maxY);
+  const top = ticks[ticks.length - 1] || 1;
+  const colW = (W - PAD.l - PAD.r) / n;
+  const barW = Math.min(many ? colW - 2 : colW * 0.56, 30);
+  const cx = (i: number) => PAD.l + colW * (i + 0.5);
+  const py = (v: number) => PAD.t + (H - PAD.t - PAD.b) * (1 - Math.min(v, top) / top);
+  const words = STATUS_WORD(reach);
+  // 量の数字は棒のすぐ上。目標の線と重なるときだけ、線の上に逃がす
+  const valueY = (used: number, goal: number) => {
+    const y = py(used) - 5;
+    const g = py(goal);
+    // 文字の高さは約10。文字の帯（y−10〜y）が線（g）にかかるなら、線の上に出す
+    return y >= g - 2 && y - 10 <= g + 2 ? g - 5 : y;
+  };
   return (
-    <>
-      <div className={`bars ${many ? 'many' : ''}`} style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }} aria-label="日ごとの量">
-        {!varies && (
-          <div className="bars-goal" style={{ bottom: `${goalAt}%` }}>
-            <span>1日の目標</span>
-          </div>
+    <figure className="line-chart bar-chart">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${target.name}の日ごとの量`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={py(t)} y2={py(t)} className="lc-grid" />
+            <text x={PAD.l - 6} y={py(t) + 3.5} textAnchor="end" className="lc-tick">
+              {tickLabel(t)}
+            </text>
+          </g>
+        ))}
+        <text x={PAD.l - 6} y={PAD.t - 7} textAnchor="end" className="lc-unit">
+          {isMoney(target) ? '円' : target.unit}
+        </text>
+        {days.map((d, i) => {
+          const x = cx(i) - barW / 2;
+          const base = py(0);
+          const shown = d.status !== 'future' && d.status !== 'missing';
+          const over = !reach && shown && d.used > d.dailyGoal && d.dailyGoal > 0;
+          const fill = d.status === 'today' ? '#93B4FF' : reach && d.status === 'ng' ? '#93B4FF' : COLORS.accent;
+          const blueTop = over ? py(d.dailyGoal) : py(d.used);
+          const r = many ? 1.5 : 4;
+          const tappable = d.status !== 'future' && diffDays(today, d.day) <= 30;
+          return (
+            <g
+              key={d.day}
+              className={`bar-col ${tappable ? 'tap' : ''}`}
+              role={tappable ? 'button' : undefined}
+              aria-label={`${d.day} ${d.status === 'missing' ? '未記録' : d.status === 'future' ? '' : `${amount(target, d.used)} ${words[d.status]}`}（目標 ${amount(target, d.dailyGoal)}）`}
+              onClick={tappable ? () => onOpenDay(d.day) : undefined}
+            >
+              {/* タップしやすいように、列全体を押せるようにする */}
+              <rect x={cx(i) - colW / 2} y={PAD.t} width={colW} height={H - PAD.t - PAD.b} fill="transparent" />
+              {shown && d.used > 0 && (
+                <path
+                  d={`M${x},${base} V${blueTop + r} Q${x},${blueTop} ${x + r},${blueTop} H${x + barW - r} Q${x + barW},${blueTop} ${x + barW},${blueTop + r} V${base} Z`}
+                  fill={fill}
+                />
+              )}
+              {over && <rect x={x} y={py(d.used)} width={barW} height={Math.max(1, py(d.dailyGoal) - py(d.used))} rx={r} fill={COLORS.over} />}
+              {d.status === 'missing' && (
+                <rect x={x + 1} y={py(d.dailyGoal * 0.3)} width={barW - 2} height={base - py(d.dailyGoal * 0.3)} rx={r} className="bc-missing" />
+              )}
+              {d.dailyGoal > 0 && <line x1={cx(i) - barW / 2 - 3} x2={cx(i) + barW / 2 + 3} y1={py(d.dailyGoal)} y2={py(d.dailyGoal)} className="bc-goal" />}
+              {!many && shown && d.used > 0 && (
+                <text x={cx(i)} y={valueY(d.used, d.dailyGoal)} textAnchor="middle" className={`bc-value ${over ? 'over' : ''}`}>
+                  {shortNum(d.used)}
+                </text>
+              )}
+              {(!many || (i + 1) % 5 === 0 || i === 0 || d.day === today) && (
+                <text x={cx(i)} y={H - 5} textAnchor="middle" className={`lc-tick ${d.off ? 'off' : ''} ${d.day === today ? 'today' : ''}`}>
+                  {d.day === today ? (many ? '●' : '今日') : many ? Number(d.day.slice(8)) : WEEKDAYS[i]}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        <line x1={PAD.l} x2={W - PAD.r} y1={py(0)} y2={py(0)} className="lc-axis" />
+      </svg>
+      <figcaption className="caption">
+        <span className="lc-key"><i className="k-box" style={{ background: COLORS.accent }} />{reach ? '達成' : '目標内'}</span>
+        {reach ? (
+          <span className="lc-key"><i className="k-box" style={{ background: '#93B4FF' }} />届かず・今日（途中）</span>
+        ) : (
+          <>
+            <span className="lc-key"><i className="k-box" style={{ background: COLORS.over }} />超えた分</span>
+            <span className="lc-key"><i className="k-box" style={{ background: '#93B4FF' }} />今日（途中）</span>
+          </>
         )}
-        {days.map((d) => (
-          <button
-            key={d.day}
-            type="button"
-            className={`bar ${d.status}`}
-            aria-label={`${d.day} ${d.status === 'missing' ? '未記録' : `${amount(target, d.used)} ${words[d.status]}`}`}
-            disabled={d.status === 'future' || diffDays(today, d.day) > 30}
-            onClick={() => onOpenDay(d.day)}
-          >
-            <span
-              style={{
-                height: d.status === 'missing' ? '30%' : d.status === 'future' ? '0%' : `${Math.max(2, (d.used / max) * 100)}%`,
-                background: target.kind === 'reach' && d.status === 'ng' ? '#93B4FF' : BAR_COLOR[d.status],
-              }}
-            />
-            {varies && <i className="bar-goal" style={{ bottom: `${(d.dailyGoal / max) * 100}%` }} aria-hidden="true" />}
-          </button>
-        ))}
-      </div>
-      <div className="bar-labels" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>
-        {days.map((d, i) => (
-          <span key={d.day} className={d.off ? 'off' : undefined}>{d.day === today ? (many ? '●' : '今日') : many ? (Number(d.day.slice(8)) % 5 === 0 || i === 0 ? Number(d.day.slice(8)) : '') : WEEKDAYS[i]}</span>
-        ))}
-      </div>
-    </>
+        <span className="lc-key"><i className="k-goal" />その日の目標</span>
+        <span className="lc-key"><i className="k-missing" />未記録</span>
+        <span className="lc-key sub">タップでその日を開く</span>
+      </figcaption>
+    </figure>
   );
 }
 

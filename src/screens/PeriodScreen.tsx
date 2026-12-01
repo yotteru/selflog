@@ -191,11 +191,9 @@ export function PeriodScreen({ today, onOpenDay }: { today: string; onOpenDay: (
           </div>
         </section>
       )}
-      {result && chart !== 'line' && (
+      {result && chart === 'calendar' && view === 'month' && (
         <p className="hint">
-          {chart === 'calendar'
-            ? '○＝目標内（到達型は達成）· ×＝超過 · 点線＝未記録。タップでその日を開く（直近31日）'
-            : `棒：青＝目標内（到達型は達成）· オレンジ＝超過 · 点線＝未記録 · 薄い青＝今日（途中）${dayGoals ? ' · 黒い横線＝その日の目標（休日は休日の目標）' : ''}。タップでその日を開く`}
+          ○＝目標内（到達型は達成）· ×＝超過 · 点線＝未記録。タップでその日を開く（直近31日）
         </p>
       )}
       <div className="bottom-controls">
