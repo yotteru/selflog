@@ -573,3 +573,18 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 .bulk-actions .money-select { flex: 1.4; min-width: 0; }
 .bulk-actions.wrap { flex-wrap: wrap; }
 .bulk-actions.wrap .money-select { flex: 1 1 100%; }
+
+/* プリセットのグループの折りたたみ */
+.preset-groups { display: flex; flex-direction: column; gap: 6px; }
+.preset-group { border-top: 1px solid var(--line); padding-top: 6px; }
+.preset-group:first-child { border-top: none; padding-top: 0; }
+.preset-group-head {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; margin: 0;
+}
+.preset-group-head.static { cursor: default; }
+.preset-group-head .count { font-size: 11px; font-weight: 600; color: var(--sub); background: var(--seg); border-radius: 999px; padding: 1px 8px; }
+summary.preset-group-head { list-style: none; }
+summary.preset-group-head::-webkit-details-marker { display: none; }
+summary.preset-group-head::before { content: '▸'; color: var(--sub); font-size: 12px; width: 10px; }
+details[open] > summary.preset-group-head::before { content: '▾'; }
+.preset-group .sheet-presets { margin-bottom: 6px; }

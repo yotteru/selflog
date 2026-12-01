@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStale, matchPreset, presetGroups, sortPresets, usageText } from './presets';
+import { groupSections, isStale, matchPreset, presetGroups, sortPresets, usageText } from './presets';
 
 const now = Date.parse('2026-11-30T12:00:00+09:00');
 const p = (label: string, o: Partial<{ use_count: number; last_used: string | null; created_at: string | null; group_name: string }> = {}) => ({
@@ -44,5 +44,19 @@ describe('探す・グループ・使った回数の表示', () => {
   it('最後に使った日と回数', () => {
     expect(usageText(p('a', { use_count: 12, last_used: '2026-11-20T03:00:00Z' }))).toBe('最後 11/20 · 60日で12回');
     expect(usageText(p('a'))).toBe('まだ使っていない');
+  });
+});
+
+describe('グループごとに分ける（折りたたみ）', () => {
+  it('グループは最初に出てきた順、グループなしはいちばん下。中の並びはそのまま', () => {
+    const rows = [p('a', { group_name: '飲み物' }), p('b'), p('c', { group_name: 'コンビニ' }), p('d', { group_name: '飲み物' })];
+    expect(groupSections(rows).map((s) => [s.name, s.rows.map((r) => r.label)])).toEqual([
+      ['飲み物', ['a', 'd']],
+      ['コンビニ', ['c']],
+      ['', ['b']],
+    ]);
+  });
+  it('グループが1つも無ければ「グループなし」だけ', () => {
+    expect(groupSections([p('a'), p('b')]).map((s) => s.name)).toEqual(['']);
   });
 });

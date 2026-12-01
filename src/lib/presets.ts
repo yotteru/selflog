@@ -51,3 +51,47 @@ export function usageText(p: PresetLike): string {
   const d = new Date(p.last_used).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Tokyo' });
   return `最後 ${d} · 60日で${p.use_count}回`;
 }
+
+export interface PresetSection<T> {
+  /** グループ名。空文字は「グループなし」 */
+  name: string;
+  rows: T[];
+}
+
+/**
+ * グループごとに分ける（並びは渡した順のまま）。グループの順は、渡した順で最初に出てきた順
+ * （よく使う順で渡せば、よく使うグループが上）。「グループなし」はいちばん下
+ */
+export function groupSections<T extends { group_name?: string }>(rows: T[]): PresetSection<T>[] {
+  const map = new Map<string, T[]>();
+  for (const r of rows) {
+    const g = (r.group_name ?? '').trim();
+    if (!map.has(g)) map.set(g, []);
+    map.get(g)!.push(r);
+  }
+  const named = [...map.entries()].filter(([g]) => g).map(([name, rs]) => ({ name, rows: rs }));
+  const none = map.get('');
+  return none ? [...named, { name: '', rows: none }] : named;
+}
+
+// 折りたたみの開いている・閉じているを、この端末に覚える（画面ごと）
+const OPEN_KEY = 'zanryo.presetGroupsOpen.v1';
+
+export function readOpenGroups(screen: 'record' | 'settings'): string[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(OPEN_KEY) || '{}') as Record<string, string[]>;
+    return Array.isArray(all[screen]) ? all[screen] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeOpenGroups(screen: 'record' | 'settings', open: string[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(OPEN_KEY) || '{}') as Record<string, string[]>;
+    all[screen] = open;
+    localStorage.setItem(OPEN_KEY, JSON.stringify(all));
+  } catch {
+    /* 覚えられなくても、この画面のあいだは効く */
+  }
+}

@@ -198,6 +198,11 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
   async function submitEdit(entry: Entry, r: EntryFormResult) {
     if (!navigator.onLine) throw new Error('オフラインのあいだは直せません');
     await updateEntry(entry.id, r.label, r.values);
+    // 「プリセットにも保存」：あとから記録をプリセットにする
+    if (r.saveAsPreset) {
+      await withPreset(r);
+      showToast(`プリセット「${r.label}」を作りました`);
+    }
     await refresh();
   }
 
@@ -353,6 +358,8 @@ export function Shell({ onSignOut }: { onSignOut: () => void }) {
           initial={sheet.entry}
           title="記録を直す"
           submitLabel="保存する"
+          allowSaveAsPreset
+          saveAsPresetLabel="プリセットにも保存（この記録の名前と量で作る）"
           onSubmit={(r) => submitEdit(sheet.entry, r)}
           onDelete={() => deleteEntry(sheet.entry)}
           onClose={() => setSheet(null)}

@@ -38,6 +38,7 @@ export function EntryForm({
   title,
   submitLabel,
   allowSaveAsPreset = false,
+  saveAsPresetLabel = 'プリセットに保存（次回からワンタップ）',
   requireLabel = false,
   onSubmit,
   onDelete,
@@ -52,6 +53,7 @@ export function EntryForm({
   title: string;
   submitLabel: string;
   allowSaveAsPreset?: boolean;
+  saveAsPresetLabel?: string;
   requireLabel?: boolean;
   onSubmit: (r: EntryFormResult) => Promise<void>;
   onDelete?: () => void;
@@ -296,7 +298,7 @@ export function EntryForm({
         {allowSaveAsPreset && (
           <label className="check">
             <input type="checkbox" checked={saveAsPreset} onChange={(e) => setSaveAsPreset(e.target.checked)} />
-            プリセットに保存（次回からワンタップ）
+            {saveAsPresetLabel}
           </label>
         )}
         {error && <div className="error" role="alert">{error}</div>}

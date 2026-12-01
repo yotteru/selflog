@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { EstimateMode } from '../lib/api';
 import { presetSub } from '../lib/display';
-import { presetGroups } from '../lib/presets';
+import { groupSections, presetGroups, readOpenGroups, writeOpenGroups } from '../lib/presets';
 import type { Preset, SummaryItem } from '../lib/types';
 import { Sheet } from './Sheet';
 
@@ -36,10 +36,22 @@ export function RecordSheet({
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
-  // グループ（設定のプリセットで付ける）。空文字は「すべて」
+  // グループ（設定のプリセットで付ける）があれば、グループごとに折りたたむ。探しているあいだは並べて出す
   const groups = presetGroups(presets);
-  const [group, setGroup] = useState('');
-  const shown = presets.filter((p) => (!group || p.group_name === group) && (!filter.trim() || p.label.includes(filter.trim())));
+  const searching = filter.trim() !== '';
+  const shown = presets.filter((p) => !searching || p.label.includes(filter.trim()) || (p.group_name ?? '').includes(filter.trim()));
+  const [open, setOpen] = useState<string[]>(() => readOpenGroups('record'));
+  const toggle = (key: string, isOpen: boolean) => {
+    const next = isOpen ? [...open.filter((k) => k !== key), key] : open.filter((k) => k !== key);
+    setOpen(next);
+    writeOpenGroups('record', next);
+  };
+  const button = (p: Preset) => (
+    <button key={p.id} type="button" className="preset" onClick={() => onPick(p)}>
+      <span className="label">＋ {p.label}</span>
+      <span className="sub">{presetSub(p.amounts, items)}</span>
+    </button>
+  );
   return (
     <Sheet title="記録する" onClose={onClose}>
       <p className="hint">{dayLabel}に入ります</p>
@@ -75,30 +87,34 @@ export function RecordSheet({
         <strong style={{ fontSize: 14 }}>プリセット</strong>
         <span className="hint">よく使う順 · タップで記録</span>
       </div>
-      {groups.length > 0 && (
-        <div className="chips" role="group" aria-label="グループ">
-          {['', ...groups].map((g) => (
-            <button key={g || 'all'} type="button" className="chip" aria-pressed={group === g} onClick={() => setGroup(g)}>
-              {g || 'すべて'}
-            </button>
-          ))}
-        </div>
-      )}
-      {presets.length > 8 && (
-        <input className="preset-filter" aria-label="プリセットを探す" placeholder="プリセットを探す" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      {(presets.length > 8 || groups.length > 0) && (
+        <input className="preset-filter" aria-label="プリセットを探す" placeholder="名前・グループで探す" value={filter} onChange={(e) => setFilter(e.target.value)} />
       )}
       {presets.length === 0 ? (
         <p className="hint">まだありません。記録するときに「プリセットに保存」で作れます。</p>
       ) : shown.length === 0 ? (
-        <p className="hint">{filter ? `「${filter}」のプリセットはありません。` : 'このグループのプリセットはありません。'}</p>
+        <p className="hint">「{filter}」のプリセットはありません。</p>
+      ) : groups.length === 0 || searching ? (
+        <div className="sheet-presets">{shown.map(button)}</div>
       ) : (
-        <div className="sheet-presets">
-          {shown.map((p) => (
-            <button key={p.id} type="button" className="preset" onClick={() => onPick(p)}>
-              <span className="label">＋ {p.label}</span>
-              <span className="sub">{presetSub(p.amounts, items)}</span>
-            </button>
-          ))}
+        <div className="preset-groups">
+          {/* よく使う上位6つは、グループに関係なくいつも開いておく */}
+          <section className="preset-group">
+            <h3 className="preset-group-head static">よく使う</h3>
+            <div className="sheet-presets">{presets.slice(0, 6).map(button)}</div>
+          </section>
+          {groupSections(presets).map((sec) => {
+            const key = sec.name || '__none__';
+            return (
+              <details key={key} className="preset-group" open={open.includes(key)} onToggle={(e) => toggle(key, (e.target as HTMLDetailsElement).open)}>
+                <summary className="preset-group-head">
+                  {sec.name || 'グループなし'}
+                  <span className="count">{sec.rows.length}</span>
+                </summary>
+                <div className="sheet-presets">{sec.rows.map(button)}</div>
+              </details>
+            );
+          })}
         </div>
       )}
     </Sheet>

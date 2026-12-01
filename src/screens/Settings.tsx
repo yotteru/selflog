@@ -24,7 +24,7 @@ import {
 import { presetSub, KIND_TAG, PERIOD_WORD, withUnit } from '../lib/display';
 import { queue } from '../lib/queueInstance';
 import { move, renumber } from '../lib/reorder';
-import { isStale, matchPreset, presetGroups, sortPresets, usageText, STALE_DAYS, type PresetSort } from '../lib/presets';
+import { groupSections, isStale, matchPreset, presetGroups, readOpenGroups, sortPresets, usageText, writeOpenGroups, STALE_DAYS, type PresetSort } from '../lib/presets';
 import type { Period, SummaryItem } from '../lib/types';
 import { EntryForm, type FieldTarget } from '../components/EntryForm';
 import { supabase } from '../lib/supabase';
@@ -312,6 +312,13 @@ function PresetsSection() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   // 「すべて」で選ぶとき（まとめてグループに入れる・しまう・削除）
   const [choosing, setChoosing] = useState(false);
+  // 「すべて」はグループごとに折りたたむ（開いているグループはこの端末に覚える）
+  const [openGroups, setOpenGroups] = useState<string[]>(() => readOpenGroups('settings'));
+  const toggleGroup = (key: string, isOpen: boolean) => {
+    const next = isOpen ? [...openGroups.filter((k) => k !== key), key] : openGroups.filter((k) => k !== key);
+    setOpenGroups(next);
+    writeOpenGroups('settings', next);
+  };
   const [busy, setBusy] = useState(false);
   // 直しているプリセットのグループ・しまうか
   const [group, setGroup] = useState('');
@@ -492,8 +499,8 @@ function PresetsSection() {
           {shown.length === 0 ? (
             <div className="notice">{query ? `「${query}」のプリセットはありません。` : view === 'stale' ? `${STALE_DAYS}日以上使っていないプリセットはありません。` : view === 'archived' ? 'しまったプリセットはありません。' : 'ありません。'}</div>
           ) : (
-            <ul className="settings-list">
-              {shown.map((p) => (
+            (() => {
+              const renderRow = (p: PresetRow) => (
                 <li key={p.id} className={p.archived ? 'inactive' : ''}>
                   {selecting && (
                     <input type="checkbox" className="pick" aria-label={`${p.label}を選ぶ`} checked={picked.has(p.id)} onChange={() => togglePick(p.id)} />
@@ -509,8 +516,26 @@ function PresetsSection() {
                     </span>
                   </button>
                 </li>
-              ))}
-            </ul>
+              );
+              // 「すべて」でグループがあり、探していないときは、グループごとに折りたたむ
+              if (view !== 'all' || groups.length === 0 || query.trim()) return <ul className="settings-list">{shown.map(renderRow)}</ul>;
+              return (
+                <div className="preset-groups">
+                  {groupSections(shown).map((sec) => {
+                    const key = sec.name || '__none__';
+                    return (
+                      <details key={key} className="preset-group" open={openGroups.includes(key)} onToggle={(e) => toggleGroup(key, (e.target as HTMLDetailsElement).open)}>
+                        <summary className="preset-group-head">
+                          {sec.name || 'グループなし'}
+                          <span className="count">{sec.rows.length}</span>
+                        </summary>
+                        <ul className="settings-list">{sec.rows.map(renderRow)}</ul>
+                      </details>
+                    );
+                  })}
+                </div>
+              );
+            })()
           )}
           {selecting && view === 'all' && (
             <div className="bulk-actions wrap">
