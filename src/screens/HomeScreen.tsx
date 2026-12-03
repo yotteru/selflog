@@ -5,7 +5,8 @@ import type { RangeRow, SummaryItem } from '../lib/types';
 import type { DayInfo } from '../lib/api';
 import { useSwipe } from '../lib/useSwipe';
 import { DayNav, DayTitle } from '../components/DayHeader';
-import { MeterRow, RingCard } from '../components/Gauges';
+import { MiniRing, RingCard } from '../components/Gauges';
+import { isMoney } from '../lib/display';
 
 /**
  * ホーム（v1・スクロールしない）：情報を見ることに徹する画面。記録は下の「＋」から。
@@ -108,13 +109,22 @@ export function HomeScreen({
         <>
           <div className={`day-content ${stale ? 'stale' : ''}`} aria-busy={stale}>
           {ringItem && <RingCard item={ringItem} pace={stale ? null : pace(ringItem)} />}
-          {meters.length > 0 && (
-            <section className="card meters" aria-label="ターゲット">
-              {meters.map((m) => (
-                <MeterRow key={m.target_id} item={m} pace={stale ? null : pace(m)} />
-              ))}
-            </section>
-          )}
+          {/* ほかのターゲットは小さな円。お金の枠（単位が円）と、それ以外（栄養など）に分ける */}
+          {[
+            { key: 'body', title: meters.some((m) => !isMoney(m) && !['p', 'f', 'c'].includes(m.key ?? '')) ? '栄養・そのほか' : '栄養', list: meters.filter((m) => !isMoney(m)) },
+            { key: 'money', title: 'お金', list: meters.filter((m) => isMoney(m)) },
+          ]
+            .filter((g) => g.list.length > 0)
+            .map((g) => (
+              <section key={g.key} className="card ring-group" aria-label={g.title}>
+                <h2 className="ring-group-title">{g.title}</h2>
+                <div className="mini-rings">
+                  {g.list.map((m) => (
+                    <MiniRing key={m.target_id} item={m} pace={stale ? null : pace(m)} />
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
         </>
       )}

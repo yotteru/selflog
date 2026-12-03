@@ -127,3 +127,29 @@ export function presetSub(amounts: Amounts, items: Pick<SummaryItem, 'target_id'
   else if (by('p')) parts.push(`P${fmt(by('p'))}`);
   return parts.join(' · ') || '—';
 }
+
+export interface RingParts {
+  /** 青い弧（残り）の長さ。1周＝目標 */
+  remain: number;
+  /** オレンジの弧（超えた分）の長さ。1周＝目標の100%超過で頭打ち。上限型で超えたときだけ */
+  over: number;
+  /** 到達型で届いた（薄い青で1周） */
+  done: boolean;
+  /** 真ん中の小さな言葉：残り・あと・超過・達成 */
+  word: string;
+  /** 真ん中の大きな数（お金は ¥ つき、達成は ✓） */
+  value: string;
+  /** 数の下の単位（お金と達成は空） */
+  unit: string;
+}
+
+/** ホームの円（§5.5）：弧は残り（使うほど減る）。超えたらオレンジの弧で超えた分 */
+export function ringParts(item: Pick<SummaryItem, 'kind' | 'goal' | 'used' | 'remaining' | 'key' | 'unit'>): RingParts {
+  const left = item.remaining;
+  const g = item.goal > 0 ? item.goal : 1;
+  const money = isMoney(item);
+  const num = (n: number) => (money ? `¥${fmt(n)}` : fmt(n));
+  if (item.kind === 'reach' && left <= 0) return { remain: 0, over: 0, done: true, word: '達成', value: '✓', unit: '' };
+  if (item.kind === 'cap' && left < 0) return { remain: 0, over: Math.min(1, -left / g), done: false, word: '超過', value: num(-left), unit: money ? '' : item.unit };
+  return { remain: Math.min(1, Math.max(0, left / g)), over: 0, done: false, word: item.kind === 'reach' ? 'あと' : '残り', value: num(left), unit: money ? '' : item.unit };
+}

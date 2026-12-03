@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from 'vitest';
-import { applyAmounts, describe, gauge, kindTag, presetSub, statusWord } from './display';
+import { applyAmounts, describe, gauge, kindTag, presetSub, ringParts, statusWord } from './display';
 import type { SummaryItem } from './types';
 
 const item = (o: Partial<SummaryItem>): SummaryItem => ({
@@ -95,5 +95,20 @@ group('presetSub', () => {
     // お金の枠が複数あれば足す
     const more = [...items, item({ target_id: 's', key: null, unit: '円' })];
     expect(presetSub({ k: 100, m: 150, s: 1000 }, more)).toBe('100kcal · ¥1,150');
+  });
+});
+
+group('ホームの円（ringParts）', () => {
+  it('上限型：弧は残り。超えたらオレンジの弧で超えた分（1周で頭打ち）', () => {
+    expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 278, used: 241, remaining: 37 }))).toMatchObject({ remain: 37 / 278, over: 0, word: '残り', value: '37', unit: 'g' });
+    expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 50, used: 56, remaining: -6 }))).toMatchObject({ remain: 0, over: 6 / 50, word: '超過', value: '6' });
+    expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 50, used: 200, remaining: -150 })).over).toBe(1);
+  });
+  it('お金は ¥ つきで単位なし', () => {
+    expect(ringParts(item({ kind: 'cap', key: 'money', unit: '円', goal: 2000, used: 2399, remaining: -399 }))).toMatchObject({ word: '超過', value: '¥399', unit: '' });
+  });
+  it('到達型：あと X、届いたら達成 ✓', () => {
+    expect(ringParts(item({ kind: 'reach', key: 'p', unit: 'g', goal: 160, used: 130, remaining: 30 }))).toMatchObject({ word: 'あと', value: '30', remain: 30 / 160 });
+    expect(ringParts(item({ kind: 'reach', key: 'p', unit: 'g', goal: 160, used: 170, remaining: -10 }))).toMatchObject({ done: true, value: '✓' });
   });
 });
