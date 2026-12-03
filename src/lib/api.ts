@@ -184,6 +184,8 @@ export type LookupResult =
       sources: { title: string; uri: string }[];
       /** Google 検索を使えたか（false なら Gemini の知識だけ） */
       searched: boolean;
+      /** 何で検索したか（tavily＝Tavily の Web 検索。無ければ Gemini の Google 検索） */
+      engine?: 'tavily';
       /** 検索が使えなかった理由（手がかり） */
       searchError?: string;
       /** Gemini が実際に検索した回数（0 なら検索せずに答えた） */

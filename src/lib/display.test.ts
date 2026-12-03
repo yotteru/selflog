@@ -124,6 +124,7 @@ group('名前で調べる：検索が使えなかった理由', () => {
   });
   it('検索で値が見つからなかったとき・理由が分からないとき', () => {
     expect(searchErrorText('search_no_values')).toContain('値が見つからなかった');
+    expect(searchErrorText('tavily:401')).toContain('Tavily');
     expect(searchErrorText('gemini-2.5-flash:500:INTERNAL')).toContain('Google 検索が使えなかった');
   });
 });

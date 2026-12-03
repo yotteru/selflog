@@ -161,7 +161,8 @@ export function ringParts(item: Pick<SummaryItem, 'kind' | 'goal' | 'used' | 're
 export function searchErrorText(searchError: string | undefined): string {
   const e = searchError ?? '';
   if (!e) return 'Google 検索が使えなかったため、検索なしで Gemini の知識から出した値です。';
-  if (e === 'search_no_values' || e === 'search_unreadable') return 'Google 検索では値が見つからなかったため、検索なしで Gemini の知識から出した値です。';
+  if (e === 'search_no_values' || e === 'search_unreadable' || e === 'search_no_results') return '検索では値が見つからなかったため、検索なしで Gemini の知識から出した値です。';
+  if (e.startsWith('tavily:')) return 'Web 検索（Tavily）が使えなかったため、検索なしで Gemini の知識から出した値です（キーの設定・月の回数の上限を確かめてください）。';
   if (/:429:/.test(e)) {
     const limit = /limit=(\d+)/.exec(e)?.[1];
     const retry = /retry=(\d+)s/.exec(e)?.[1];

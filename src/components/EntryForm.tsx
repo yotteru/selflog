@@ -178,7 +178,7 @@ export function EntryForm({
           )}
         </label>
         {onLookup && !found && !lookupError && (
-          <p className="hint">「調べる」を押すと、名前の言葉だけが Google（Gemini）に送られ、栄養成分と値段を調べます。個人的なことは書かないでください。</p>
+          <p className="hint">「調べる」を押すと、名前の言葉だけが Web 検索（Tavily）と Gemini に送られ、栄養成分と値段を調べます。個人的なことは書かないでください。</p>
         )}
         {lookupError && <div className="banner" role="status">{lookupError}</div>}
         {found && (
@@ -213,7 +213,7 @@ export function EntryForm({
             {found.searched ? (
               found.sources.length > 0 ? (
                 <span className="hint">
-                  Google 検索で調べました。出典：
+                  {found.engine === 'tavily' ? 'Web 検索（Tavily）で調べました。' : 'Google 検索で調べました。'}出典：
                   {found.sources.map((s, i) => (
                     <span key={s.uri}>
                       {i > 0 && '、'}
@@ -224,7 +224,7 @@ export function EntryForm({
                   ))}
                 </span>
               ) : (found.searchQueries ?? 0) > 0 ? (
-                <span className="hint">Google 検索で調べましたが、どのページに基づく値かは返ってきませんでした。下のリンクで確かめられます。</span>
+                <span className="hint">検索はしましたが、どのページに基づく値かは返ってきませんでした。下のリンクで確かめられます。</span>
               ) : (
                 <span className="hint">Gemini が検索せずに答えた値です（出典なし）。</span>
               )
