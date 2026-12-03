@@ -5,7 +5,7 @@ import type { RangeRow, SummaryItem } from '../lib/types';
 import type { DayInfo } from '../lib/api';
 import { useSwipe } from '../lib/useSwipe';
 import { DayNav, DayTitle } from '../components/DayHeader';
-import { MiniRing, RingCard } from '../components/Gauges';
+import { MiniRing, MoneyBar, RingCard } from '../components/Gauges';
 import { isMoney } from '../lib/display';
 
 /**
@@ -63,8 +63,10 @@ export function HomeScreen({
   });
   // 今日の目安（▼）：今週（今月）の残りを、今日から終わりまでの日に分けた今日の分。日ごとに決まる
   const pace = (i: SummaryItem) => paceFor(i, guideRows, day, today);
-  const ringItem = items.find((i) => i.key === 'kcal') ?? items[0];
-  const meters = items.filter((i) => i !== ringItem);
+  // 大きな円はカロリー（無ければお金以外の先頭）。お金（単位が円）は棒で、栄養のカードとは別にする
+  const ringItem = items.find((i) => i.key === 'kcal') ?? items.find((i) => !isMoney(i));
+  const bodyItems = items.filter((i) => i !== ringItem && !isMoney(i));
+  const moneyItems = items.filter((i) => isMoney(i));
 
   return (
     <div className="home swipe-area" ref={swipe.ref} {...swipe.handlers}>
@@ -108,39 +110,30 @@ export function HomeScreen({
       ) : (
         <>
           <div className={`day-content ${stale ? 'stale' : ''}`} aria-busy={stale}>
-          {ringItem && <RingCard item={ringItem} pace={stale ? null : pace(ringItem)} />}
-          {/* ほかのターゲットは小さな円。お金の枠（単位が円）と、それ以外（栄養など）に分ける */}
-          {[
-            { key: 'body', title: meters.some((m) => !isMoney(m) && !['p', 'f', 'c'].includes(m.key ?? '')) ? '栄養・そのほか' : '栄養', list: meters.filter((m) => !isMoney(m)) },
-            { key: 'money', title: 'お金', list: meters.filter((m) => isMoney(m)) },
-          ]
-            .filter((g) => g.list.length > 0)
-            .map((g, i) => (
-              <section key={g.key} className="card ring-group" aria-label={g.title}>
-                <div className="ring-group-head">
-                  <h2 className="ring-group-title">{g.title}</h2>
-                  {/* 凡例は最初のカードの見出しの右に（縦の場所を取らないように） */}
-                  {i === 0 && (
-                    <span className="ring-key" aria-hidden="true">
-                      {isToday && (
-                        <span>
-                          <svg width="9" height="9" viewBox="0 0 10 10">
-                            <path d="M5,10 L0,1 L10,1 Z" fill="currentColor" />
-                          </svg>
-                          今日の目安
-                        </span>
-                      )}
-                      <span>ブロック1つ＝25%</span>
-                    </span>
-                  )}
-                </div>
+          {/* 栄養：大きな円（カロリー）と、ほかの小さな円。お金（単位が円）は棒 */}
+          {(ringItem || bodyItems.length > 0) && (
+            <section className={`card nutrition ${bodyItems.length > 3 ? 'dense' : ''}`} aria-label="栄養">
+              <h2 className="ring-group-title">{bodyItems.some((m) => !['p', 'f', 'c'].includes(m.key ?? '')) ? '栄養・そのほか' : '栄養'}</h2>
+              {ringItem && <RingCard item={ringItem} pace={stale ? null : pace(ringItem)} />}
+              {bodyItems.length > 0 && (
                 <div className="mini-rings">
-                  {g.list.map((m) => (
+                  {bodyItems.map((m) => (
                     <MiniRing key={m.target_id} item={m} pace={stale ? null : pace(m)} />
                   ))}
                 </div>
-              </section>
-            ))}
+              )}
+            </section>
+          )}
+          {moneyItems.length > 0 && (
+            <section className={`card money-card ${bodyItems.length > 3 ? 'dense' : ''}`} aria-label="お金">
+              <h2 className="ring-group-title">お金</h2>
+              <div className="money-bars">
+                {moneyItems.map((m) => (
+                  <MoneyBar key={m.target_id} item={m} pace={stale ? null : pace(m)} />
+                ))}
+              </div>
+            </section>
+          )}
           </div>
         </>
       )}

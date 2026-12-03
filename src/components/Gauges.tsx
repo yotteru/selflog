@@ -91,11 +91,11 @@ function RingSvg({ item, pace, stroke = 13 }: { item: SummaryItem; pace?: Pace |
 
 const usedWord = (item: SummaryItem) => (isMoney(item) || !item.key ? '使った' : '摂取');
 
-/** 一番上の大きな円（カロリーなど先頭のターゲット）。右に名前・実績 / 目標・目安 */
+/** 栄養のカードの上の大きな円（カロリーなど先頭のターゲット）。右に名前・「摂取 X / 目標」・今日の目安の一言 */
 export function RingCard({ item, pace }: { item: SummaryItem; pace?: Pace | null }) {
   const p = ringParts(item);
   return (
-    <section className="card ring-card" aria-label={`${item.name} ${p.word} ${p.value}${p.unit}`}>
+    <div className="ring-big" aria-label={`${item.name} ${p.word} ${p.value}${p.unit}`}>
       <div className="ring">
         <RingSvg item={item} pace={pace} stroke={12} />
       </div>
@@ -107,16 +107,19 @@ export function RingCard({ item, pace }: { item: SummaryItem; pace?: Pace | null
         <span className="ring-act">
           <small>{usedWord(item)}</small>
           <b>{withUnit(item, item.used)}</b>
-          <span> / {withUnit(item, item.goal)}</span>
+          <span>/ {withUnit(item, item.goal)}</span>
         </span>
-        {pace && <span className={`status-pill pace ${pace.tone}`}>▼ {pace.text}</span>}
-        {pace && <span className="ring-meta">今日の目安 {withUnit(item, pace.guide)}</span>}
+        {pace && (
+          <span className={`status-pill pace ${pace.tone}`}>
+            ▼ {pace.text}（目安 {withUnit(item, pace.guide)}）
+          </span>
+        )}
       </div>
-    </section>
+    </div>
   );
 }
 
-/** 小さな円（栄養・お金のカード）。下に名前・実績（太く）・「/ 目標」 */
+/** 小さな円（栄養のカード）。下に名前・「実績（太く） / 目標」を1行で */
 export function MiniRing({ item, pace }: { item: SummaryItem; pace?: Pace | null }) {
   const p = ringParts(item);
   const period = item.period ?? 'day';
@@ -128,9 +131,51 @@ export function MiniRing({ item, pace }: { item: SummaryItem; pace?: Pace | null
         {period !== 'day' && <small>{PERIOD_WORD[period].current}</small>}
       </span>
       <span className="act">
-        <b>{withUnit(item, item.used)}</b>
-        <span>/ {withUnit(item, item.goal)}</span>
+        <b>{withUnit(item, item.used)}</b> / {withUnit(item, item.goal)}
       </span>
+    </div>
+  );
+}
+
+/**
+ * お金の棒（お金のカード）：4つ（25%ずつ）に区切り、残りの分だけ青く塗る（円と同じ）。超えたら薄いオレンジの下地に、超えた分をオレンジで。
+ * 文字は2行：1行目「名前（今月）……残り ¥8,000」、2行目「使った ¥2,000 / ¥10,000……残り80%」。大きな金額でも重ならない。
+ * 今日の目安は棒の上の小さな三角。
+ */
+export function MoneyBar({ item, pace }: { item: SummaryItem; pace?: Pace | null }) {
+  const p = ringParts(item);
+  const overNow = p.over > 0;
+  const frac = overNow ? p.over : p.done ? 1 : p.remain;
+  const period = item.period ?? 'day';
+  return (
+    <div className="money-bar" aria-label={`${item.name} ${p.word} ${p.value}${pace ? ` · ${pace.text}` : ''}`}>
+      <div className="mb-l1">
+        <span className="nm">
+          {item.name}
+          {period !== 'day' && <small>{PERIOD_WORD[period].current}</small>}
+        </span>
+        <span className={`left ${overNow ? 'over' : ''}`}>
+          {p.word}
+          <b>{p.value}</b>
+        </span>
+      </div>
+      <div className="mb-track">
+        {[0, 1, 2, 3].map((k) => {
+          const f = Math.max(0, Math.min(1, frac * 4 - k));
+          return (
+            <span key={k} className={`blk ${overNow ? 'over' : ''}`}>
+              {f > 0 && <i style={{ width: `${(f * 100).toFixed(1)}%` }} />}
+            </span>
+          );
+        })}
+        {pace && !overNow && <i className="mb-guide" style={{ left: `${(pace.marker * 100).toFixed(1)}%` }} aria-hidden="true" />}
+      </div>
+      <div className="mb-l2">
+        <span>
+          {usedWord(item)} <b>{withUnit(item, item.used)}</b> / {withUnit(item, item.goal)}
+        </span>
+        {p.pct && <span className={`pct ${overNow ? 'over' : ''}`}>{p.pct}</span>}
+      </div>
     </div>
   );
 }

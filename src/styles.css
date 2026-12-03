@@ -639,3 +639,62 @@ details[open] > summary.preset-group-head::before { content: '▾'; }
 .ring-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .ring-key { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; font-size: 10px; color: var(--sub); }
 .ring-key svg { vertical-align: -1px; margin-right: 3px; }
+
+/* ホーム（12/3〜）：栄養のカード（大きな円＋小さな円）とお金のカード（棒）。過去の日でも1画面に収まるよう詰める */
+.nutrition, .money-card { padding: 8px 10px 10px; flex: 0 0 auto; }
+.ring-big { display: flex; align-items: center; gap: 12px; padding: 0 4px 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.ring-big .ring { width: 110px; height: 110px; }
+.ring-big .ring-side { gap: 3px; }
+.ring-big .ring-act { flex-wrap: nowrap; white-space: nowrap; font-size: 12px; }
+.ring-big .ring-act b { font-size: 19px; }
+.nutrition .mini-rings { gap: 6px 4px; }
+.nutrition .mini-ring svg { max-width: 84px; }
+.mini-ring .act { display: block; font-size: 11px; line-height: 1.25; }
+.mini-ring .act b { font-size: 14px; }
+.mini-ring .nm { font-size: 12px; margin-top: 1px; }
+/* 栄養の項目が多い（2段以上）ときは、円を小さく・すきまを詰める */
+.nutrition.dense .ring-big .ring { width: 84px; height: 84px; }
+.nutrition.dense .ring-big { padding-bottom: 2px; margin-bottom: 2px; }
+.nutrition.dense .mini-rings { gap: 0 4px; }
+.nutrition.dense .mini-ring svg { max-width: 56px; }
+.nutrition.dense .mini-ring .act b { font-size: 13px; }
+/* お金の棒 */
+.money-bars { display: flex; flex-direction: column; gap: 9px; }
+.money-card.dense .money-bars { gap: 5px; }
+.money-bar { display: flex; flex-direction: column; gap: 3px; }
+.mb-l1, .mb-l2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mb-l1 .nm { font-size: 13px; font-weight: 700; }
+.mb-l1 .nm small { font-size: 10px; color: var(--sub); font-weight: 400; margin-left: 4px; }
+.mb-l1 .left { font-size: 11px; color: var(--sub); }
+.mb-l1 .left b { font-size: 17px; color: var(--ink); margin-left: 4px; }
+.mb-l1 .left.over, .mb-l1 .left.over b { color: var(--over); }
+.mb-l2 { font-size: 11px; color: var(--sub); }
+.mb-l2 b { color: var(--ink); font-size: 12px; }
+.mb-l2 .pct { font-weight: 700; color: var(--accent); }
+.mb-l2 .pct.over { color: var(--over); }
+.mb-track { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; height: 10px; }
+.mb-track .blk { position: relative; background: var(--track); border-radius: 3px; overflow: hidden; }
+.mb-track .blk.over { background: #fde5d8; }
+.mb-track .blk i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+.mb-track .blk.over i { background: var(--over); }
+.mb-guide { position: absolute; top: -7px; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--ink); transform: translateX(-4px); }
+@media (max-height: 700px) {
+  .ring-big .ring { width: 92px; height: 92px; }
+  .nutrition .mini-ring svg { max-width: 66px; }
+  .money-bars { gap: 6px; }
+}
+/* 小さな画面（iPhone SE など）：さらに詰める。それでも入らないときは、カードの部分だけをスクロールして、下の日付のボタンには重ならない */
+.home > .day-content { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@media (max-height: 700px) {
+  .ring-big .ring { width: 78px; height: 78px; }
+  .ring-big { padding-bottom: 2px; margin-bottom: 2px; }
+  .ring-big .ring-act b { font-size: 17px; }
+  .nutrition .mini-rings { gap: 0 4px; }
+  .nutrition .mini-ring svg { max-width: 58px; }
+  .mini-ring .act b { font-size: 13px; }
+  .nutrition, .money-card { padding: 6px 10px 8px; }
+  .money-bars { gap: 4px; }
+  .money-bar { gap: 2px; }
+  .mb-track { height: 8px; }
+  .mb-l1 .left b { font-size: 15px; }
+}
