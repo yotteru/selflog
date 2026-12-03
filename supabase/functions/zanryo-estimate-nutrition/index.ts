@@ -319,6 +319,11 @@ export function webSources(results: WebResult[], sourceIndex: unknown): Source[]
   return ordered.slice(0, 3).map((r) => ({ title: r.title, uri: r.url }));
 }
 
+/** 待てば直りやすいエラー（混み合い 503・一時的な 500）。429（上限）は含めない */
+export function isTransient(status: number): boolean {
+  return status === 503 || status === 500;
+}
+
 export function validateLookup(raw: unknown): LookupDraft | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
@@ -507,7 +512,14 @@ async function handle(req: Request): Promise<Response> {
   if (!key) return fail(500, 'failed', 'no_api_key');
   const model = env('ZANRYO_GEMINI_MODEL') ?? 'gemini-flash-lite-latest';
   const lookupModel = env('ZANRYO_GEMINI_LOOKUP_MODEL') ?? 'gemini-2.5-flash';
+  // 混み合い（503）・一時的なエラー（500）のときだけ、1.5秒待って1回だけやり直す（429 はやり直さない）
   const call = async (payload: unknown, useModel = model) => {
+    const first = await callOnce(payload, useModel);
+    if (!isTransient(first.status)) return first;
+    await new Promise((r) => setTimeout(r, 1500));
+    return callOnce(payload, useModel);
+  };
+  const callOnce = async (payload: unknown, useModel: string) => {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 30_000);
     try {

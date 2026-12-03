@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FAILURE_TEXT, type LookupResult } from '../lib/api';
-import { searchErrorText } from '../lib/display';
+import { failureHint, searchErrorText } from '../lib/display';
 import { isMoneyField, moneyChoice } from '../lib/money';
 import type { Amounts } from '../lib/types';
 import { Sheet } from './Sheet';
@@ -91,7 +91,7 @@ export function EntryForm({
     try {
       const r = await onLookup(label.trim());
       if (!r.ok) {
-        setLookupError(FAILURE_TEXT[r.reason] + (r.detail ? `（詳細：${r.detail}）` : ''));
+        setLookupError((failureHint(r.detail) || FAILURE_TEXT[r.reason]) + (r.detail ? `（詳細：${r.detail}）` : ''));
         return;
       }
       if (!r.draft.name && !r.draft.kcal) {

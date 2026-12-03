@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { estimate, type EstimateMode, type EstimateResult } from '../lib/api';
 import { convertAmount, convertBasis, describeRecord, labelRecord, photoRecord, round1, toAmountsWithMoney, type Basis, type Nutrients } from '../lib/capture';
 import { formatDayLong } from '../lib/dayKey';
-import { isMoney } from '../lib/display';
+import { failureHint, isMoney } from '../lib/display';
 import { cropToJpeg, loadImage, type CropRect } from '../lib/image';
 import type { Amounts, Entry, SummaryItem } from '../lib/types';
 import { Cropper } from '../components/Cropper';
@@ -151,7 +151,7 @@ export function Capture({
 
   function apply(r: EstimateResult) {
     if (!r.ok) {
-      setNotice((REASONS[r.reason] ?? REASONS.failed) + (r.detail ? `（詳細：${r.detail}）` : ''));
+      setNotice((failureHint(r.detail) || REASONS[r.reason] || REASONS.failed) + (r.detail ? `（詳細：${r.detail}）` : ''));
       return;
     }
     if (r.mode === 'photo') {

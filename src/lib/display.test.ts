@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from 'vitest';
-import { applyAmounts, describe, gauge, kindTag, presetSub, ringParts, searchErrorText, statusWord } from './display';
+import { applyAmounts, describe, failureHint, gauge, kindTag, presetSub, ringParts, searchErrorText, statusWord } from './display';
 import type { SummaryItem } from './types';
 
 const item = (o: Partial<SummaryItem>): SummaryItem => ({
@@ -126,5 +126,13 @@ group('名前で調べる：検索が使えなかった理由', () => {
     expect(searchErrorText('search_no_values')).toContain('値が見つからなかった');
     expect(searchErrorText('tavily:401')).toContain('Tavily');
     expect(searchErrorText('gemini-2.5-flash:500:INTERNAL')).toContain('Google 検索が使えなかった');
+  });
+});
+
+group('失敗の一言', () => {
+  it('混み合い（503）・一時的なエラー（500）', () => {
+    expect(failureHint('gemini-flash-lite-latest:503:UNAVAILABLE This model is currently experiencing high demand.')).toContain('混み合っています');
+    expect(failureHint('gemini_500:INTERNAL')).toContain('一時的なエラー');
+    expect(failureHint('unreadable')).toBe('');
   });
 });

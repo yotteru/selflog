@@ -175,3 +175,11 @@ export function searchErrorText(searchError: string | undefined): string {
   }
   return 'Google 検索が使えなかったため、検索なしで Gemini の知識から出した値です。';
 }
+
+/** 失敗の詳細から、日本語の一言を足す（混み合いなど。分からなければ空） */
+export function failureHint(detail: string | undefined): string {
+  const d = detail ?? '';
+  if (/:503:|UNAVAILABLE|overloaded|high demand/i.test(d)) return 'Gemini が混み合っています。少し待ってからもう一度押してください。';
+  if (/:500:|INTERNAL/i.test(d)) return 'Gemini で一時的なエラーが起きました。少し待ってからもう一度押してください。';
+  return '';
+}

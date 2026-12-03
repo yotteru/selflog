@@ -194,3 +194,13 @@ describe('名前で調べる：Tavily で検索して Gemini に読ませる', (
     expect(webSources(r, 9)[0].uri).toBe('https://www.yoshinoya.com/menu/gyudon/');
   });
 });
+
+import { isTransient } from '../functions/zanryo-estimate-nutrition/index';
+describe('やり直すエラー', () => {
+  it('503・500 だけやり直す。429 はやり直さない', () => {
+    expect(isTransient(503)).toBe(true);
+    expect(isTransient(500)).toBe(true);
+    expect(isTransient(429)).toBe(false);
+    expect(isTransient(200)).toBe(false);
+  });
+});
