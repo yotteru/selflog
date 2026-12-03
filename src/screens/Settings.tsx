@@ -30,7 +30,7 @@ import { EntryForm, type FieldTarget } from '../components/EntryForm';
 import { supabase } from '../lib/supabase';
 import { Sheet } from '../components/Sheet';
 
-const KEYED: Record<string, string> = { kcal: 'カロリー', p: 'タンパク質', f: '脂質', c: '炭水化物', money: '使えるお金' };
+const KEYED: Record<string, string> = { kcal: 'カロリー', p: 'タンパク質', f: '脂質', c: '炭水化物', money: '食費' };
 
 function when(iso: string | null | undefined) {
   if (!iso) return '—';
