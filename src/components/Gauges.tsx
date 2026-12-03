@@ -1,7 +1,7 @@
 // ホームの円（§5.5）：どのターゲットも円。弧は「残り」で、使うほど減っていく。
 // 円は4つ（25%ずつ）に区切る。上限型で超えたら、薄いオレンジの下地に、超えた分をオレンジで（1周＝目標の100%超過）。
 // 到達型で届いたら薄い青で全部。外側の小さな三角は今日の目安（今日の終わりに目安どおりなら残る位置）。
-import { isMoney, kindTag, PERIOD_WORD, ringParts, withUnit } from '../lib/display';
+import { blockFill, isMoney, kindTag, PERIOD_WORD, ringParts, withUnit } from '../lib/display';
 import type { Pace } from '../lib/pace';
 import type { SummaryItem } from '../lib/types';
 
@@ -35,28 +35,30 @@ function arc(a0: number, a1: number): string {
 /**
  * 円の絵（§5.5・案2）：円を4つ（25%ずつ）に区切り、残りの分だけ時計回りに塗る。残っているブロックの数で、だいたい何%かが分かる。
  * 超えたら下地を薄いオレンジにして、超えた分をオレンジで塗る。到達型で届いたら薄い青で全部。
- * 今日の目安は、円の外側の小さな三角（中心を向く）。真ん中に「残り」と量、その下に「残り34%」。
+ * 残りは1周の終わりの側に塗り、使うほど上から時計回りに減る。今日の目安は、円の外側の小さな三角（中心を向く）。真ん中に「残り」と量（割合は出さない）。
  */
 function RingSvg({ item, pace, stroke = 13 }: { item: SummaryItem; pace?: Pace | null; stroke?: number }) {
   const p = ringParts(item);
   const overNow = p.over > 0;
   const frac = overNow ? p.over : p.done ? 1 : p.remain;
   const fillCls = overNow ? 'rg-arc over' : p.done ? 'rg-arc done' : 'rg-arc';
+  // 残りは1周の終わりの側に塗る（使うほど、上から時計回りに減っていく）。超えた分は上から時計回りに増える
   const blocks = [0, 1, 2, 3].map((k) => {
     const a0 = (k / 4) * 2 * Math.PI + GAP / 2;
     const a1 = ((k + 1) / 4) * 2 * Math.PI - GAP / 2;
-    const f = Math.max(0, Math.min(1, frac * 4 - k));
+    const fill = blockFill(frac, k, !overNow);
     return (
       <g key={k}>
         <path d={arc(a0, a1)} className={overNow ? 'rg-track over' : 'rg-track'} strokeWidth={stroke} />
-        {f > 0.01 && <path d={arc(a0, a0 + (a1 - a0) * f)} className={fillCls} strokeWidth={stroke} />}
+        {fill && <path d={arc(a0 + (a1 - a0) * fill[0], a0 + (a1 - a0) * fill[1])} className={fillCls} strokeWidth={stroke} />}
       </g>
     );
   });
   // 今日の目安：円の外側に、中心を向いた小さな三角
   let guide = null;
   if (pace && !overNow && !p.done) {
-    const a = pace.marker * 2 * Math.PI;
+    // 今日の終わりに目安どおりなら、塗りの始まりがここまで進む
+    const a = (1 - pace.marker) * 2 * Math.PI;
     const tip = R + stroke / 2 + 1;
     const [x, y] = pt(tip, a);
     const [xo, yo] = pt(tip + 8, a);
@@ -69,10 +71,10 @@ function RingSvg({ item, pace, stroke = 13 }: { item: SummaryItem; pace?: Pace |
     <svg viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
       {blocks}
       {guide}
-      <text x={C} y={C - 13} textAnchor="middle" className={`rg-word ${overNow ? 'over' : ''}`}>
+      <text x={C} y={C - 10} textAnchor="middle" className={`rg-word ${overNow ? 'over' : ''}`}>
         {p.word}
       </text>
-      <text x={C} y={C + 10} textAnchor="middle" fontSize={fs} className={`rg-value ${overNow ? 'over' : p.done ? 'done' : ''}`}>
+      <text x={C} y={C + 15} textAnchor="middle" fontSize={fs} className={`rg-value ${overNow ? 'over' : p.done ? 'done' : ''}`}>
         {p.value}
         {p.unit && (
           <tspan className="rg-unit" dx="2">
@@ -80,11 +82,6 @@ function RingSvg({ item, pace, stroke = 13 }: { item: SummaryItem; pace?: Pace |
           </tspan>
         )}
       </text>
-      {p.pct && (
-        <text x={C} y={C + 27} textAnchor="middle" className={`rg-pct ${overNow ? 'over' : ''}`}>
-          {p.pct}
-        </text>
-      )}
     </svg>
   );
 }
@@ -139,8 +136,8 @@ export function MiniRing({ item, pace }: { item: SummaryItem; pace?: Pace | null
 
 /**
  * お金の棒（お金のカード）：4つ（25%ずつ）に区切り、残りの分だけ青く塗る（円と同じ）。超えたら薄いオレンジの下地に、超えた分をオレンジで。
- * 文字は2行：1行目「名前（今月）……残り ¥8,000」、2行目「使った ¥2,000 / ¥10,000……残り80%」。大きな金額でも重ならない。
- * 今日の目安は棒の上の小さな三角。
+ * 文字は2行：1行目「名前（今月）……残り ¥8,000」、2行目「使った ¥2,000 / ¥10,000」（割合は出さない）。大きな金額でも重ならない。
+ * 今日の目安は棒を縦に横切る細い線。
  */
 export function MoneyBar({ item, pace }: { item: SummaryItem; pace?: Pace | null }) {
   const p = ringParts(item);
@@ -168,13 +165,13 @@ export function MoneyBar({ item, pace }: { item: SummaryItem; pace?: Pace | null
             </span>
           );
         })}
+        {/* 今日の目安：棒を縦に横切る細い線（文字に重ならない） */}
         {pace && !overNow && <i className="mb-guide" style={{ left: `${(pace.marker * 100).toFixed(1)}%` }} aria-hidden="true" />}
       </div>
       <div className="mb-l2">
         <span>
           {usedWord(item)} <b>{withUnit(item, item.used)}</b> / {withUnit(item, item.goal)}
         </span>
-        {p.pct && <span className={`pct ${overNow ? 'over' : ''}`}>{p.pct}</span>}
       </div>
     </div>
   );

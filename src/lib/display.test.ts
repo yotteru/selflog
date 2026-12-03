@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from 'vitest';
-import { applyAmounts, describe, failureHint, gauge, kindTag, presetSub, ringParts, searchErrorText, statusWord } from './display';
+import { applyAmounts, blockFill, describe, failureHint, gauge, kindTag, presetSub, ringParts, searchErrorText, statusWord } from './display';
 import type { SummaryItem } from './types';
 
 const item = (o: Partial<SummaryItem>): SummaryItem => ({
@@ -134,5 +134,19 @@ group('失敗の一言', () => {
     expect(failureHint('gemini-flash-lite-latest:503:UNAVAILABLE This model is currently experiencing high demand.')).toContain('混み合っています');
     expect(failureHint('gemini_500:INTERNAL')).toContain('一時的なエラー');
     expect(failureHint('unreadable')).toBe('');
+  });
+});
+
+group('円のブロックの塗り（使うほど時計回りに減る）', () => {
+  it('残り（fromEnd）：1周の終わりの側に塗る。残り60%なら、ブロック0は塗らず、1は後ろ半分（0.4〜0.5）、2・3は全部', () => {
+    expect(blockFill(0.6, 0, true)).toBeNull();
+    expect(blockFill(0.6, 1, true)).toEqual([0.6000000000000001, 1]);
+    expect(blockFill(0.6, 2, true)).toEqual([0, 1]);
+    expect(blockFill(0.6, 3, true)).toEqual([0, 1]);
+  });
+  it('超えた分（fromEnd=false）：上から時計回りに増える', () => {
+    expect(blockFill(0.3, 0, false)).toEqual([0, 1]);
+    expect(blockFill(0.3, 1, false)?.[1]).toBeCloseTo(0.2);
+    expect(blockFill(0.3, 2, false)).toBeNull();
   });
 });

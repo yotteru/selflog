@@ -189,3 +189,19 @@ export function failureHint(detail: string | undefined): string {
   if (/:500:|INTERNAL/i.test(d)) return 'Gemini で一時的なエラーが起きました。少し待ってからもう一度押してください。';
   return '';
 }
+
+/**
+ * 4つのブロック（25%ずつ）のうち k 番目（0〜3、上から時計回り）で塗る範囲（ブロックの中の 0〜1）。塗らなければ null。
+ * fromEnd=true：残りの分を「1周の終わりの側」に塗る。使うほど、塗りの始まりが上から時計回りに進んで減る（時計の針と同じ向き）。
+ * fromEnd=false：上から時計回りに frac だけ塗る（超えた分など、増えていくもの）。
+ */
+export function blockFill(frac: number, k: number, fromEnd: boolean): [number, number] | null {
+  const f = Math.max(0, Math.min(1, frac));
+  const b0 = k / 4;
+  const b1 = (k + 1) / 4;
+  const [s, e] = fromEnd ? [1 - f, 1] : [0, f];
+  const lo = Math.max(s, b0);
+  const hi = Math.min(e, b1);
+  if (hi - lo < 0.0025) return null;
+  return [(lo - b0) * 4, (hi - b0) * 4];
+}
