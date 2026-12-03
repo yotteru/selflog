@@ -100,8 +100,8 @@ group('presetSub', () => {
 
 group('ホームの円（ringParts）', () => {
   it('上限型：弧は残り。超えたらオレンジの弧で超えた分（1周で頭打ち）', () => {
-    expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 278, used: 241, remaining: 37 }))).toMatchObject({ remain: 37 / 278, over: 0, word: '残り', value: '37', unit: 'g' });
-    expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 50, used: 56, remaining: -6 }))).toMatchObject({ remain: 0, over: 6 / 50, word: '超過', value: '6' });
+    expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 278, used: 241, remaining: 37 }))).toMatchObject({ remain: 37 / 278, over: 0, word: '残り', value: '37', unit: 'g', pct: '残り13%' });
+    expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 50, used: 56, remaining: -6 }))).toMatchObject({ remain: 0, over: 6 / 50, word: '超過', value: '6', pct: '+12%' });
     expect(ringParts(item({ kind: 'cap', key: 'f', unit: 'g', goal: 50, used: 200, remaining: -150 })).over).toBe(1);
   });
   it('お金は ¥ つきで単位なし', () => {

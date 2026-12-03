@@ -115,9 +115,25 @@ export function HomeScreen({
             { key: 'money', title: 'お金', list: meters.filter((m) => isMoney(m)) },
           ]
             .filter((g) => g.list.length > 0)
-            .map((g) => (
+            .map((g, i) => (
               <section key={g.key} className="card ring-group" aria-label={g.title}>
-                <h2 className="ring-group-title">{g.title}</h2>
+                <div className="ring-group-head">
+                  <h2 className="ring-group-title">{g.title}</h2>
+                  {/* 凡例は最初のカードの見出しの右に（縦の場所を取らないように） */}
+                  {i === 0 && (
+                    <span className="ring-key" aria-hidden="true">
+                      {isToday && (
+                        <span>
+                          <svg width="9" height="9" viewBox="0 0 10 10">
+                            <path d="M5,10 L0,1 L10,1 Z" fill="currentColor" />
+                          </svg>
+                          今日の目安
+                        </span>
+                      )}
+                      <span>ブロック1つ＝25%</span>
+                    </span>
+                  )}
+                </div>
                 <div className="mini-rings">
                   {g.list.map((m) => (
                     <MiniRing key={m.target_id} item={m} pace={stale ? null : pace(m)} />

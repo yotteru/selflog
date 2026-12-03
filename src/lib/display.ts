@@ -141,6 +141,8 @@ export interface RingParts {
   value: string;
   /** 数の下の単位（お金と達成は空） */
   unit: string;
+  /** 割合の一言（「残り34%」「+12%」。達成は空） */
+  pct: string;
 }
 
 /** ホームの円（§5.5）：弧は残り（使うほど減る）。超えたらオレンジの弧で超えた分 */
@@ -149,9 +151,13 @@ export function ringParts(item: Pick<SummaryItem, 'kind' | 'goal' | 'used' | 're
   const g = item.goal > 0 ? item.goal : 1;
   const money = isMoney(item);
   const num = (n: number) => (money ? `¥${fmt(n)}` : fmt(n));
-  if (item.kind === 'reach' && left <= 0) return { remain: 0, over: 0, done: true, word: '達成', value: '✓', unit: '' };
-  if (item.kind === 'cap' && left < 0) return { remain: 0, over: Math.min(1, -left / g), done: false, word: '超過', value: num(-left), unit: money ? '' : item.unit };
-  return { remain: Math.min(1, Math.max(0, left / g)), over: 0, done: false, word: item.kind === 'reach' ? 'あと' : '残り', value: num(left), unit: money ? '' : item.unit };
+  if (item.kind === 'reach' && left <= 0) return { remain: 0, over: 0, done: true, word: '達成', value: '✓', unit: '', pct: '' };
+  if (item.kind === 'cap' && left < 0) {
+    const over = -left / g;
+    return { remain: 0, over: Math.min(1, over), done: false, word: '超過', value: num(-left), unit: money ? '' : item.unit, pct: `+${Math.round(over * 100)}%` };
+  }
+  const remain = Math.min(1, Math.max(0, left / g));
+  return { remain, over: 0, done: false, word: item.kind === 'reach' ? 'あと' : '残り', value: num(left), unit: money ? '' : item.unit, pct: `${item.kind === 'reach' ? 'あと' : '残り'}${Math.round(remain * 100)}%` };
 }
 
 /**

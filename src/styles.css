@@ -604,7 +604,7 @@ details[open] > summary.preset-group-head::before { content: '▾'; }
 /* ホームの円（§5.5）：大きな円＋栄養・お金の小さな円 */
 .rg-track { fill: none; stroke: var(--track); }
 .rg-track.over { stroke: #fde5d8; }
-.rg-arc { fill: none; stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray 0.25s ease; }
+.rg-arc { fill: none; stroke: var(--accent); }
 .rg-arc.over { stroke: var(--over); }
 .rg-arc.done { stroke: #93b4ff; }
 .rg-word { font-size: 11px; fill: var(--sub); font-family: inherit; }
@@ -630,3 +630,12 @@ details[open] > summary.preset-group-head::before { content: '▾'; }
   .mini-ring svg { max-width: 72px; }
   .mini-ring .act b { font-size: 13px; }
 }
+
+/* 案2：4つに区切った円・今日の目安の三角・割合 */
+.rg-guide { fill: var(--ink); }
+.rg-pct { font-size: 12px; font-weight: 700; fill: var(--accent); font-family: inherit; font-variant-numeric: tabular-nums; }
+.rg-pct.over { fill: var(--over); }
+.rg-value .rg-unit { font-size: 11px; font-weight: 400; }
+.ring-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ring-key { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 10px; font-size: 10px; color: var(--sub); }
+.ring-key svg { vertical-align: -1px; margin-right: 3px; }

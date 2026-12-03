@@ -1,6 +1,6 @@
 // ホームの円（§5.5）：どのターゲットも円。弧は「残り」で、使うほど減っていく。
-// 上限型で超えたら、薄いオレンジの輪の上に、超えた分をオレンジの弧で（1周＝目標の100%超過）。
-// 到達型で届いたら薄い青で1周。黒い点は今日の目安（今日の終わりに目安どおりなら残る位置）。
+// 円は4つ（25%ずつ）に区切る。上限型で超えたら、薄いオレンジの下地に、超えた分をオレンジで（1周＝目標の100%超過）。
+// 到達型で届いたら薄い青で全部。外側の小さな三角は今日の目安（今日の終わりに目安どおりなら残る位置）。
 import { isMoney, kindTag, PERIOD_WORD, ringParts, withUnit } from '../lib/display';
 import type { Pace } from '../lib/pace';
 import type { SummaryItem } from '../lib/types';
@@ -18,43 +18,71 @@ export function goalLine(item: SummaryItem, pace?: Pace | null): string {
   return parts.join(' · ');
 }
 
-const S = 120;
-const C = 60;
+const S = 140;
+const C = 70;
 const R = 50;
-const L = 2 * Math.PI * R;
+/** 4つのブロック（25%ずつ）のあいだのすきま（ラジアン） */
+const GAP = 0.07;
 
-/** 円の絵（大きな円・小さな円で共通）。大きさは CSS で決める */
-function RingSvg({ item, pace, stroke = 12 }: { item: SummaryItem; pace?: Pace | null; stroke?: number }) {
+const pt = (r: number, a: number) => [C + r * Math.sin(a), C - r * Math.cos(a)] as const;
+/** 上から時計回りの角度 a0〜a1 の弧 */
+function arc(a0: number, a1: number): string {
+  const [x0, y0] = pt(R, a0);
+  const [x1, y1] = pt(R, a1);
+  return `M${x0.toFixed(1)},${y0.toFixed(1)} A${R},${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(1)},${y1.toFixed(1)}`;
+}
+
+/**
+ * 円の絵（§5.5・案2）：円を4つ（25%ずつ）に区切り、残りの分だけ時計回りに塗る。残っているブロックの数で、だいたい何%かが分かる。
+ * 超えたら下地を薄いオレンジにして、超えた分をオレンジで塗る。到達型で届いたら薄い青で全部。
+ * 今日の目安は、円の外側の小さな三角（中心を向く）。真ん中に「残り」と量、その下に「残り34%」。
+ */
+function RingSvg({ item, pace, stroke = 13 }: { item: SummaryItem; pace?: Pace | null; stroke?: number }) {
   const p = ringParts(item);
   const overNow = p.over > 0;
-  const arc = (frac: number, cls: string) =>
-    frac > 0.002 ? (
-      <circle
-        cx={C}
-        cy={C}
-        r={R}
-        className={cls}
-        strokeWidth={stroke}
-        strokeDasharray={`${(Math.min(frac, 1) * L).toFixed(1)} ${L.toFixed(1)}`}
-        transform={`rotate(-90 ${C} ${C})`}
-      />
-    ) : null;
-  const a = pace && !overNow && !p.done ? pace.marker * 2 * Math.PI : null;
-  const fs = p.value.length > 6 ? 17 : p.value.length > 4 ? 21 : 26;
+  const frac = overNow ? p.over : p.done ? 1 : p.remain;
+  const fillCls = overNow ? 'rg-arc over' : p.done ? 'rg-arc done' : 'rg-arc';
+  const blocks = [0, 1, 2, 3].map((k) => {
+    const a0 = (k / 4) * 2 * Math.PI + GAP / 2;
+    const a1 = ((k + 1) / 4) * 2 * Math.PI - GAP / 2;
+    const f = Math.max(0, Math.min(1, frac * 4 - k));
+    return (
+      <g key={k}>
+        <path d={arc(a0, a1)} className={overNow ? 'rg-track over' : 'rg-track'} strokeWidth={stroke} />
+        {f > 0.01 && <path d={arc(a0, a0 + (a1 - a0) * f)} className={fillCls} strokeWidth={stroke} />}
+      </g>
+    );
+  });
+  // 今日の目安：円の外側に、中心を向いた小さな三角
+  let guide = null;
+  if (pace && !overNow && !p.done) {
+    const a = pace.marker * 2 * Math.PI;
+    const tip = R + stroke / 2 + 1;
+    const [x, y] = pt(tip, a);
+    const [xo, yo] = pt(tip + 8, a);
+    const nx = Math.cos(a) * 4.5;
+    const ny = Math.sin(a) * 4.5;
+    guide = <path className="rg-guide" d={`M${x.toFixed(1)},${y.toFixed(1)} L${(xo + nx).toFixed(1)},${(yo + ny).toFixed(1)} L${(xo - nx).toFixed(1)},${(yo - ny).toFixed(1)} Z`} />;
+  }
+  const fs = p.value.length > 6 ? 18 : p.value.length > 4 ? 22 : 28;
   return (
     <svg viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
-      <circle cx={C} cy={C} r={R} className={overNow ? 'rg-track over' : 'rg-track'} strokeWidth={stroke} />
-      {overNow ? arc(p.over, 'rg-arc over') : p.done ? arc(1, 'rg-arc done') : arc(p.remain, 'rg-arc')}
-      {a != null && <circle className="pace-dot" cx={(C + R * Math.sin(a)).toFixed(1)} cy={(C - R * Math.cos(a)).toFixed(1)} r="5" />}
-      <text x={C} y={C - 11} textAnchor="middle" className={`rg-word ${overNow ? 'over' : ''}`}>
+      {blocks}
+      {guide}
+      <text x={C} y={C - 13} textAnchor="middle" className={`rg-word ${overNow ? 'over' : ''}`}>
         {p.word}
       </text>
-      <text x={C} y={C + 12} textAnchor="middle" fontSize={fs} className={`rg-value ${overNow ? 'over' : p.done ? 'done' : ''}`}>
+      <text x={C} y={C + 10} textAnchor="middle" fontSize={fs} className={`rg-value ${overNow ? 'over' : p.done ? 'done' : ''}`}>
         {p.value}
+        {p.unit && (
+          <tspan className="rg-unit" dx="2">
+            {p.unit}
+          </tspan>
+        )}
       </text>
-      {p.unit && (
-        <text x={C} y={C + 27} textAnchor="middle" className="rg-unit">
-          {p.unit}
+      {p.pct && (
+        <text x={C} y={C + 27} textAnchor="middle" className={`rg-pct ${overNow ? 'over' : ''}`}>
+          {p.pct}
         </text>
       )}
     </svg>
@@ -69,7 +97,7 @@ export function RingCard({ item, pace }: { item: SummaryItem; pace?: Pace | null
   return (
     <section className="card ring-card" aria-label={`${item.name} ${p.word} ${p.value}${p.unit}`}>
       <div className="ring">
-        <RingSvg item={item} pace={pace} stroke={11} />
+        <RingSvg item={item} pace={pace} stroke={12} />
       </div>
       <div className="ring-side">
         <div className="title-row">

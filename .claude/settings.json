@@ -1,0 +1,15 @@
+{
+  "language": "japanese",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s' '{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"【必ず守る】利用者への返答は、途中経過・作業中の一言・最後の報告まで、すべて日本語で書く（英語の文を1つも入れない。コード・ファイル名・コマンド・エラー文の引用だけは英語のままでよい）。返答を出す前に、頭から終わりまで読み直して英語の文が無いか確かめ、あれば日本語に書き直してから出す。\"}}'"
+          }
+        ]
+      }
+    ]
+  }
+}
