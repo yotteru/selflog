@@ -300,9 +300,26 @@ export function errorHint(errorBody: unknown): string {
   const q = quotaName(errorBody);
   if (q) return q;
   const e = (Array.isArray(errorBody) ? errorBody[0] : errorBody) as { error?: { status?: unknown; message?: unknown } } | null;
+  // 429 の本文には、文の後ろのほうに「Quota exceeded for metric: …, limit: N, model: …」「Please retry in Ns」がある。
+  // 先頭だけだと分からないので、それを先に取り出す（どの上限か・上限の値・何秒後に戻るか）
+  const m = typeof e?.error?.message === 'string' ? e.error.message : '';
+  const quota = quotaFromMessage(m);
+  if (quota) return quota;
   const msg = [e?.error?.status, e?.error?.message].filter((x) => typeof x === 'string').join(' ');
   const safe = msg.replace(/[^A-Za-z0-9 _.,:()-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100);
   return safe || 'unknown';
+}
+
+/** エラー文から「上限の名前 limit=N model=… retry=Ns」を取り出す（無ければ null） */
+export function quotaFromMessage(message: string): string | null {
+  const metric = /Quota exceeded for metric:\s*([^\s,]+)/i.exec(message)?.[1];
+  if (!metric) return null;
+  const limit = /limit:\s*(\d+)/i.exec(message)?.[1];
+  const model = /model:\s*([A-Za-z0-9._-]+)/i.exec(message)?.[1];
+  const retry = /retry in\s*([\d.]+)s/i.exec(message)?.[1];
+  const name = metric.split('/').pop()!.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60);
+  const parts = [name, limit != null ? `limit=${limit}` : '', model ? `model=${model}` : '', retry ? `retry=${Math.ceil(Number(retry))}s` : ''];
+  return parts.filter(Boolean).join(' ');
 }
 
 /** 429 の本文から、当たった上限の名前（quotaMetric の最後の部分）を取り出す。手がかりとして画面に出すため */

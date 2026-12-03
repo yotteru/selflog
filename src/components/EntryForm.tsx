@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FAILURE_TEXT, type LookupResult } from '../lib/api';
+import { searchErrorText } from '../lib/display';
 import { isMoneyField, moneyChoice } from '../lib/money';
 import type { Amounts } from '../lib/types';
 import { Sheet } from './Sheet';
@@ -229,8 +230,8 @@ export function EntryForm({
               )
             ) : (
               <span className="hint">
-                Google 検索が使えなかったため、Gemini の知識から出した値です。
-                {found.searchError && `（詳細：${found.searchError}）`}
+                {searchErrorText(found.searchError)}
+                {found.searchError && <span className="detail">（詳細：{found.searchError}）</span>}
               </span>
             )}
             <span className="hint">

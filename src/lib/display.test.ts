@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from 'vitest';
-import { applyAmounts, describe, gauge, kindTag, presetSub, ringParts, statusWord } from './display';
+import { applyAmounts, describe, gauge, kindTag, presetSub, ringParts, searchErrorText, statusWord } from './display';
 import type { SummaryItem } from './types';
 
 const item = (o: Partial<SummaryItem>): SummaryItem => ({
@@ -110,5 +110,20 @@ group('ホームの円（ringParts）', () => {
   it('到達型：あと X、届いたら達成 ✓', () => {
     expect(ringParts(item({ kind: 'reach', key: 'p', unit: 'g', goal: 160, used: 130, remaining: 30 }))).toMatchObject({ word: 'あと', value: '30', remain: 30 / 160 });
     expect(ringParts(item({ kind: 'reach', key: 'p', unit: 'g', goal: 160, used: 170, remaining: -10 }))).toMatchObject({ done: true, value: '✓' });
+  });
+});
+
+group('名前で調べる：検索が使えなかった理由', () => {
+  it('無料枠の上限（回数・戻るまでの秒数）', () => {
+    expect(searchErrorText('gemini-2.5-flash:429:generate_content_free_tier_requests limit=20 model=gemini-2.5-flash retry=34s')).toBe(
+      '検索つきの Gemini が無料枠の上限（20回）に当たりました。約34秒後に戻ります。そのため、検索なしで Gemini の知識から出した値です。',
+    );
+  });
+  it('無料枠が0回のとき', () => {
+    expect(searchErrorText('gemini-2.5-flash:429:generate_content_free_tier_requests limit=0 model=gemini-2.5-flash')).toContain('無料枠が0回');
+  });
+  it('検索で値が見つからなかったとき・理由が分からないとき', () => {
+    expect(searchErrorText('search_no_values')).toContain('値が見つからなかった');
+    expect(searchErrorText('gemini-2.5-flash:500:INTERNAL')).toContain('Google 検索が使えなかった');
   });
 });

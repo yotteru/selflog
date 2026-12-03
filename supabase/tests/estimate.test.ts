@@ -122,7 +122,7 @@ describe('名前で調べる', () => {
   });
 });
 
-import { errorHint, quotaName, searchQueries, searchQueryCount } from '../functions/zanryo-estimate-nutrition/index';
+import { errorHint, quotaFromMessage, quotaName, searchQueries, searchQueryCount } from '../functions/zanryo-estimate-nutrition/index';
 
 describe('429 の種類', () => {
   it('当たった上限の名前を取り出す', () => {
@@ -136,6 +136,13 @@ describe('429 の種類', () => {
     expect(errorHint([{ error: { status: 'RESOURCE_EXHAUSTED' } }])).toBe('RESOURCE_EXHAUSTED');
     expect(errorHint({ error: { message: 'a'.repeat(300) } })).toHaveLength(100);
     expect(errorHint(null)).toBe('unknown');
+  });
+  it('エラー文の後ろのほうから、上限の名前・値・モデル・戻るまでの秒数を取り出す', () => {
+    const message =
+      'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 33.2s.';
+    expect(quotaFromMessage(message)).toBe('generate_content_free_tier_requests limit=20 model=gemini-2.5-flash retry=34s');
+    expect(errorHint({ error: { status: 'RESOURCE_EXHAUSTED', message } })).toBe('generate_content_free_tier_requests limit=20 model=gemini-2.5-flash retry=34s');
+    expect(quotaFromMessage('You exceeded your current quota')).toBeNull();
   });
   it('実際に検索した回数', () => {
     expect(searchQueryCount({ candidates: [{ groundingMetadata: { webSearchQueries: ['吉野家 牛丼 並盛 カロリー'] } }] })).toBe(1);

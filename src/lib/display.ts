@@ -153,3 +153,24 @@ export function ringParts(item: Pick<SummaryItem, 'kind' | 'goal' | 'used' | 're
   if (item.kind === 'cap' && left < 0) return { remain: 0, over: Math.min(1, -left / g), done: false, word: '超過', value: num(-left), unit: money ? '' : item.unit };
   return { remain: Math.min(1, Math.max(0, left / g)), over: 0, done: false, word: item.kind === 'reach' ? 'あと' : '残り', value: num(left), unit: money ? '' : item.unit };
 }
+
+/**
+ * 「名前で調べる」で検索が使えなかった理由を、日本語の一言にする（詳細の英語はそのまま後ろに小さく出す）。
+ * searchError の例：「gemini-2.5-flash:429:generate_content_free_tier_requests limit=20 model=gemini-2.5-flash retry=34s」
+ */
+export function searchErrorText(searchError: string | undefined): string {
+  const e = searchError ?? '';
+  if (!e) return 'Google 検索が使えなかったため、検索なしで Gemini の知識から出した値です。';
+  if (e === 'search_no_values' || e === 'search_unreadable') return 'Google 検索では値が見つからなかったため、検索なしで Gemini の知識から出した値です。';
+  if (/:429:/.test(e)) {
+    const limit = /limit=(\d+)/.exec(e)?.[1];
+    const retry = /retry=(\d+)s/.exec(e)?.[1];
+    const why =
+      limit === '0'
+        ? 'このキーのプロジェクトでは、検索つきのモデルの無料枠が0回になっています'
+        : `検索つきの Gemini が無料枠の上限${limit ? `（${limit}回）` : ''}に当たりました`;
+    const wait = retry ? `。約${retry}秒後に戻ります` : '';
+    return `${why}${wait}。そのため、検索なしで Gemini の知識から出した値です。`;
+  }
+  return 'Google 検索が使えなかったため、検索なしで Gemini の知識から出した値です。';
+}
