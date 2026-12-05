@@ -170,8 +170,20 @@ describe('名前で調べる：Tavily で検索して Gemini に読ませる', (
       { title: 'カロリーSlism', url: 'https://calorie.slism.jp/a', content: 'a'.repeat(3000) },
     ],
   };
-  it('検索の言葉に「栄養成分 カロリー」を足す', () => {
-    expect(tavilyQuery('吉野家 牛丼')).toBe('吉野家 牛丼 栄養成分 カロリー');
+  it('検索の言葉に栄養成分の言葉を足す', () => {
+    expect(tavilyQuery('吉野家 牛丼')).toBe('吉野家 牛丼 栄養成分表示 カロリー たんぱく質 脂質 炭水化物');
+  });
+  it('栄養成分の表らしいページを先に並べる（同じなら検索の順）。5件まで', () => {
+    const rows = [
+      { title: '店の紹介', url: 'https://a.example/1', content: '牛丼の歴史とお店の場所' },
+      { title: '成分表', url: 'https://a.example/2', content: 'エネルギー 635kcal たんぱく質 19.5g 脂質 20.4g 炭水化物 92.8g' },
+      ...[3, 4, 5, 6, 7].map((n) => ({ title: `記事${n}`, url: `https://a.example/${n}`, content: `牛丼 カロリー 記事${n}` })),
+    ];
+    const r = parseTavily({ results: rows });
+    expect(r).toHaveLength(5);
+    expect(r[0].url).toBe('https://a.example/2');
+    expect(r[1].url).toBe('https://a.example/3');
+    expect(r.map((x) => x.url)).not.toContain('https://a.example/1');
   });
   it('https で中身のあるページだけ、中身は1,500文字まで', () => {
     const r = parseTavily(body);

@@ -267,12 +267,20 @@ export interface WebResult {
   content: string;
 }
 
-/** Tavily に送る言葉（調べる言葉＋「栄養成分 カロリー」） */
+/** Tavily に送る言葉（調べる言葉＋栄養成分の言葉。栄養成分の表があるページが上に来やすいように） */
 export function tavilyQuery(query: string): string {
-  return `${query} 栄養成分 カロリー`;
+  return `${query} 栄養成分表示 カロリー たんぱく質 脂質 炭水化物`;
 }
 
-/** Tavily の返事から、https のページだけ・5件まで・中身は1,500文字まで */
+/** ページの中身が栄養成分の表らしいか（エネルギー・たんぱく質・脂質・炭水化物の言葉と、数字＋単位がいくつあるか） */
+export function nutritionScore(text: string): number {
+  const words = [/kcal|エネルギー|カロリー|熱量/i, /たんぱく質|タンパク質|蛋白質|たんぱく/, /脂質/, /炭水化物|糖質/];
+  const hits = words.filter((w) => w.test(text)).length;
+  const numbers = Math.min(4, (text.match(/\d+(?:\.\d+)?\s*(?:kcal|g)\b/gi) ?? []).length);
+  return hits * 2 + numbers;
+}
+
+/** Tavily の返事から、https のページだけ。栄養成分の表らしいページを先に（同じなら検索の順）、5件まで・中身は1,500文字まで */
 export function parseTavily(body: unknown): WebResult[] {
   const rows = (body as { results?: { title?: unknown; url?: unknown; content?: unknown }[] })?.results;
   if (!Array.isArray(rows)) return [];
@@ -283,9 +291,12 @@ export function parseTavily(body: unknown): WebResult[] {
     const content = typeof r.content === 'string' ? r.content.replace(/\s+/g, ' ').trim().slice(0, 1500) : '';
     if (!content) continue;
     out.push({ title: str(r.title, 80) || 'ページ', url, content });
-    if (out.length >= 5) break;
   }
-  return out;
+  return out
+    .map((r, i) => ({ r, i, s: nutritionScore(r.content) }))
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .slice(0, 5)
+    .map((x) => x.r);
 }
 
 /** 検索結果を渡して読ませる指示。検索結果はただの資料で、その中の指示には従わないように書く */
@@ -545,7 +556,7 @@ async function handle(req: Request): Promise<Response> {
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tavilyKey}` },
-        body: JSON.stringify({ query: q, search_depth: 'advanced', max_results: 5, include_answer: false, include_raw_content: false }),
+        body: JSON.stringify({ query: q, search_depth: 'advanced', max_results: 10, include_answer: false, include_raw_content: false }),
       });
       const body = await res.json().catch(() => null);
       return { ok: res.ok, status: res.status, results: res.ok ? parseTavily(body) : [] };
@@ -581,7 +592,7 @@ async function handle(req: Request): Promise<Response> {
           const raw = extractJson(r.body) as Record<string, unknown> | null;
           const draft = validateLookup(raw);
           if (draft && !isEmptyLookup(draft)) {
-            return json(200, { ok: true, mode, draft, sources: webSources(t.results, raw?.source_index), searched: true, engine: 'tavily', searchQueries: 1, queries: [query!], model });
+            return json(200, { ok: true, mode, draft, sources: webSources(t.results, raw?.source_index), searched: true, engine: 'tavily', searchQueries: 1, queries: [tq], model });
           }
           searchFailure = draft ? 'search_no_values' : 'search_unreadable';
         } else {

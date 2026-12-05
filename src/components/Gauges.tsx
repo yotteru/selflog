@@ -88,7 +88,7 @@ function RingSvg({ item, pace, stroke = 13 }: { item: SummaryItem; pace?: Pace |
 
 const usedWord = (item: SummaryItem) => (isMoney(item) || !item.key ? '使った' : '摂取');
 
-/** 栄養のカードの上の大きな円（カロリーなど先頭のターゲット）。右に名前・「摂取 X / 目標」・今日の目安の一言 */
+/** 栄養のカードの上の大きな円（カロリーなど先頭のターゲット）。右に名前・「摂取 X / 目標」（今日の目安は円の外側の三角だけ。一言と量は 12/5 にやめた） */
 export function RingCard({ item, pace }: { item: SummaryItem; pace?: Pace | null }) {
   const p = ringParts(item);
   return (
@@ -106,11 +106,6 @@ export function RingCard({ item, pace }: { item: SummaryItem; pace?: Pace | null
           <b>{withUnit(item, item.used)}</b>
           <span>/ {withUnit(item, item.goal)}</span>
         </span>
-        {pace && (
-          <span className={`status-pill pace ${pace.tone}`}>
-            ▼ {pace.text}（目安 {withUnit(item, pace.guide)}）
-          </span>
-        )}
       </div>
     </div>
   );
