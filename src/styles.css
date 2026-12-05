@@ -508,7 +508,7 @@ body { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
 .control-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .control-row .seg button { min-height: 36px; }
 .control-row .chart-switch { align-self: auto; }
-.bottom-controls .chips { padding-bottom: 2px; }
+.bottom-controls .chips { padding-bottom: 2px; flex-wrap: wrap; overflow-x: visible; }
 /* 中身のカードは、下の操作に場所をゆずって縮む */
 .home > .day-content, .period-screen > .period-card, .entries-screen > .entry-list { flex: 0 1 auto; min-height: 0; }
 .entries-screen > .entry-list { flex: 1 1 auto; }

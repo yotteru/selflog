@@ -69,6 +69,11 @@ export function useSwipe({
     onPointerDown(e: React.PointerEvent) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       swiped.current = false;
+      // ボタンの並び（.chips）の上では、日付・期間を動かさない
+      if ((e.target as Element | null)?.closest?.('.chips')) {
+        start.current = null;
+        return;
+      }
       start.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
     },
     onPointerMove(e: React.PointerEvent) {
