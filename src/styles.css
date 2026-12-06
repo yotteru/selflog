@@ -704,3 +704,14 @@ details[open] > summary.preset-group-head::before { content: '▾'; }
   .app { max-width: 960px; }
   .home > .day-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
 }
+
+/* 週・月のお金：日めくりのマス（12/6〜） */
+.mb-cells { display: grid; gap: 2px; height: 10px; }
+.mb-cells .cell { border-radius: 2px; background: var(--track); }
+.mb-cells .cell.past { background: #d4d4cd; }
+.mb-cells .cell.spent { background: var(--accent); }
+.mb-cells .cell.spent.over { background: var(--over); }
+.mb-cells .cell.today { outline: 2px solid var(--ink); outline-offset: -1px; }
+.mb-pace { font-weight: 700; white-space: nowrap; }
+.mb-pace.ahead, .mb-pace.even { color: var(--accent); }
+.mb-pace.over { color: var(--over); }

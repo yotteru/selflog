@@ -1,4 +1,5 @@
 import { addDays, formatDayLabel } from '../lib/dayKey';
+import { byPeriod, dayCells } from '../lib/cells';
 import { paceFor } from '../lib/pace';
 import { dayBounds, dayTitle } from '../lib/days';
 import type { RangeRow, SummaryItem } from '../lib/types';
@@ -66,7 +67,8 @@ export function HomeScreen({
   // 大きな円はカロリー（無ければお金以外の先頭）。お金（単位が円）は棒で、栄養のカードとは別にする
   const ringItem = items.find((i) => i.key === 'kcal') ?? items.find((i) => !isMoney(i));
   const bodyItems = items.filter((i) => i !== ringItem && !isMoney(i));
-  const moneyItems = items.filter((i) => isMoney(i));
+  // お金は日・週・月の順に並べる
+  const moneyItems = byPeriod(items.filter((i) => isMoney(i)));
 
   return (
     <div className="home swipe-area" ref={swipe.ref} {...swipe.handlers}>
@@ -129,7 +131,7 @@ export function HomeScreen({
               <h2 className="ring-group-title">お金</h2>
               <div className="money-bars">
                 {moneyItems.map((m) => (
-                  <MoneyBar key={m.target_id} item={m} pace={stale ? null : pace(m)} />
+                  <MoneyBar key={m.target_id} item={m} pace={stale ? null : pace(m)} cells={stale ? null : dayCells(m, guideRows, day)} />
                 ))}
               </div>
             </section>

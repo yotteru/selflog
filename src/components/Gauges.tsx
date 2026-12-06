@@ -2,6 +2,7 @@
 // 円は4つ（25%ずつ）に区切る。上限型で超えたら、薄いオレンジの下地に、超えた分をオレンジで（1周＝目標の100%超過）。
 // 到達型で届いたら薄い青で全部。外側の小さな三角は今日の目安（今日の終わりに目安どおりなら残る位置）。
 import { blockFill, isMoney, kindTag, PERIOD_WORD, ringParts, withUnit } from '../lib/display';
+import type { Cells } from '../lib/cells';
 import type { Pace } from '../lib/pace';
 import type { SummaryItem } from '../lib/types';
 
@@ -64,7 +65,12 @@ function RingSvg({ item, pace, stroke = 13 }: { item: SummaryItem; pace?: Pace |
     const [xo, yo] = pt(tip + 8, a);
     const nx = Math.cos(a) * 4.5;
     const ny = Math.sin(a) * 4.5;
-    guide = <path className="rg-guide" d={`M${x.toFixed(1)},${y.toFixed(1)} L${(xo + nx).toFixed(1)},${(yo + ny).toFixed(1)} L${(xo - nx).toFixed(1)},${(yo - ny).toFixed(1)} Z`} />;
+    guide = (
+      <path
+        className="rg-guide"
+        d={`M${x.toFixed(1)},${y.toFixed(1)} L${(xo + nx).toFixed(1)},${(yo + ny).toFixed(1)} L${(xo - nx).toFixed(1)},${(yo - ny).toFixed(1)} Z`}
+      />
+    );
   }
   const fs = p.value.length > 6 ? 18 : p.value.length > 4 ? 22 : 28;
   return (
@@ -133,14 +139,15 @@ export function MiniRing({ item, pace }: { item: SummaryItem; pace?: Pace | null
  * お金の棒（お金のカード）：4つ（25%ずつ）に区切り、残りの分だけ青く塗る（円と同じ）。超えたら薄いオレンジの下地に、超えた分をオレンジで。
  * 文字は2行：1行目「名前（今月）……残り ¥8,000」、2行目「使った ¥2,000 / ¥10,000」（割合は出さない）。大きな金額でも重ならない。
  * 今日の目安は棒を縦に横切る細い線。
+ * 週・月のターゲットは、棒の代わりに日めくりのマス（cells）：過ぎた日は濃く、見ている日は枠、使った日は色つき。2行目の右に「ペースより X 余裕」。
  */
-export function MoneyBar({ item, pace }: { item: SummaryItem; pace?: Pace | null }) {
+export function MoneyBar({ item, pace, cells }: { item: SummaryItem; pace?: Pace | null; cells?: Cells | null }) {
   const p = ringParts(item);
   const overNow = p.over > 0;
   const frac = overNow ? p.over : p.done ? 1 : p.remain;
   const period = item.period ?? 'day';
   return (
-    <div className="money-bar" aria-label={`${item.name} ${p.word} ${p.value}${pace ? ` · ${pace.text}` : ''}`}>
+    <div className="money-bar" aria-label={`${item.name} ${p.word} ${p.value}${cells ? ` · ${cells.text}` : pace ? ` · ${pace.text}` : ''}`}>
       <div className="mb-l1">
         <span className="nm">
           {item.name}
@@ -151,22 +158,37 @@ export function MoneyBar({ item, pace }: { item: SummaryItem; pace?: Pace | null
           <b>{p.value}</b>
         </span>
       </div>
-      <div className="mb-track">
-        {[0, 1, 2, 3].map((k) => {
-          const f = Math.max(0, Math.min(1, frac * 4 - k));
-          return (
-            <span key={k} className={`blk ${overNow ? 'over' : ''}`}>
-              {f > 0 && <i style={{ width: `${(f * 100).toFixed(1)}%` }} />}
-            </span>
-          );
-        })}
-        {/* 今日の目安：棒を縦に横切る細い線（文字に重ならない） */}
-        {pace && !overNow && <i className="mb-guide" style={{ left: `${(pace.marker * 100).toFixed(1)}%` }} aria-hidden="true" />}
-      </div>
+      {cells ? (
+        <div
+          className="mb-cells"
+          style={{
+            gridTemplateColumns: `repeat(${cells.cells.length}, minmax(0, 1fr))`,
+          }}
+          aria-hidden="true"
+        >
+          {cells.cells.map((c) => (
+            <span key={c.day} className={`cell ${c.state} ${c.spent ? (overNow ? 'spent over' : 'spent') : ''}`} />
+          ))}
+        </div>
+      ) : (
+        <div className="mb-track">
+          {[0, 1, 2, 3].map((k) => {
+            const f = Math.max(0, Math.min(1, frac * 4 - k));
+            return (
+              <span key={k} className={`blk ${overNow ? 'over' : ''}`}>
+                {f > 0 && <i style={{ width: `${(f * 100).toFixed(1)}%` }} />}
+              </span>
+            );
+          })}
+          {/* 今日の目安：棒を縦に横切る細い線（文字に重ならない） */}
+          {pace && !overNow && <i className="mb-guide" style={{ left: `${(pace.marker * 100).toFixed(1)}%` }} aria-hidden="true" />}
+        </div>
+      )}
       <div className="mb-l2">
         <span>
           {usedWord(item)} <b>{withUnit(item, item.used)}</b> / {withUnit(item, item.goal)}
         </span>
+        {cells && <span className={`mb-pace ${cells.tone}`}>{cells.text}</span>}
       </div>
     </div>
   );
