@@ -205,3 +205,12 @@ export function blockFill(frac: number, k: number, fromEnd: boolean): [number, n
   if (hi - lo < 0.0025) return null;
   return [(lo - b0) * 4, (hi - b0) * 4];
 }
+
+const PERIOD_RANK = { day: 0, week: 1, month: 2 } as const;
+/** 日・週・月の順（同じなら今の並び） */
+export function byPeriod<T extends { period?: 'day' | 'week' | 'month' | null }>(items: T[]): T[] {
+  return items
+    .map((it, i) => ({ it, i }))
+    .sort((a, b) => PERIOD_RANK[a.it.period ?? 'day'] - PERIOD_RANK[b.it.period ?? 'day'] || a.i - b.i)
+    .map((x) => x.it);
+}

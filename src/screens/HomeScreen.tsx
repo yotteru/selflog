@@ -1,5 +1,4 @@
 import { addDays, formatDayLabel } from '../lib/dayKey';
-import { byPeriod, dayCells } from '../lib/cells';
 import { paceFor } from '../lib/pace';
 import { dayBounds, dayTitle } from '../lib/days';
 import type { RangeRow, SummaryItem } from '../lib/types';
@@ -7,7 +6,7 @@ import type { DayInfo } from '../lib/api';
 import { useSwipe } from '../lib/useSwipe';
 import { DayNav, DayTitle } from '../components/DayHeader';
 import { MiniRing, MoneyBar, RingCard } from '../components/Gauges';
-import { isMoney } from '../lib/display';
+import { isMoney, byPeriod, withUnit } from '../lib/display';
 
 /**
  * ホーム（v1・スクロールしない）：情報を見ることに徹する画面。記録は下の「＋」から。
@@ -67,8 +66,12 @@ export function HomeScreen({
   // 大きな円はカロリー（無ければお金以外の先頭）。お金（単位が円）は棒で、栄養のカードとは別にする
   const ringItem = items.find((i) => i.key === 'kcal') ?? items.find((i) => !isMoney(i));
   const bodyItems = items.filter((i) => i !== ringItem && !isMoney(i));
-  // お金は日・週・月の順に並べる
+  // お金は日・週・月の順。週・月のものは、その日に使ったときだけ棒で大きく、使っていなければ残りだけの小さな札（§5.5・案D）
   const moneyItems = byPeriod(items.filter((i) => isMoney(i)));
+  const usedThatDay = (i: SummaryItem) => (i.period ?? 'day') !== 'day' && (i.day_used ?? 0) > 0;
+  const moneyBars = moneyItems.filter((i) => (i.period ?? 'day') === 'day' || usedThatDay(i));
+  const moneyTags = moneyItems.filter((i) => !moneyBars.includes(i));
+  const dayWord = isToday ? '今日' : 'この日';
 
   return (
     <div className="home swipe-area" ref={swipe.ref} {...swipe.handlers}>
@@ -130,10 +133,28 @@ export function HomeScreen({
             <section className={`card money-card ${bodyItems.length > 3 ? 'dense' : ''}`} aria-label="お金">
               <h2 className="ring-group-title">お金</h2>
               <div className="money-bars">
-                {moneyItems.map((m) => (
-                  <MoneyBar key={m.target_id} item={m} pace={stale ? null : pace(m)} cells={stale ? null : dayCells(m, guideRows, day)} />
+                {moneyBars.map((m) => (
+                  <MoneyBar key={m.target_id} item={m} pace={stale ? null : pace(m)} dayTag={usedThatDay(m) ? `${dayWord} −${withUnit(m, m.day_used ?? 0)}` : undefined} />
                 ))}
               </div>
+              {moneyTags.length > 0 && (
+                <div className="money-tags">
+                  <span className="mt-head">{dayWord}は使っていない</span>
+                  <div className="mt-list">
+                    {moneyTags.map((m) => {
+                      const over = m.used > m.goal;
+                      return (
+                        <span key={m.target_id} className={`money-tag ${over ? 'over' : ''}`}>
+                          {m.name}
+                          <b>
+                            {over ? '超過' : '残り'} {withUnit(m, Math.abs(m.goal - m.used))}
+                          </b>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </section>
           )}
           </div>

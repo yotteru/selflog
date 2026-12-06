@@ -705,13 +705,11 @@ details[open] > summary.preset-group-head::before { content: '▾'; }
   .home > .day-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 10px; }
 }
 
-/* 週・月のお金：日めくりのマス（12/6〜） */
-.mb-cells { display: grid; gap: 2px; height: 10px; }
-.mb-cells .cell { border-radius: 2px; background: var(--track); }
-.mb-cells .cell.past { background: #d4d4cd; }
-.mb-cells .cell.spent { background: var(--accent); }
-.mb-cells .cell.spent.over { background: var(--over); }
-.mb-cells .cell.today { outline: 2px solid var(--ink); outline-offset: -1px; }
-.mb-pace { font-weight: 700; white-space: nowrap; }
-.mb-pace.ahead, .mb-pace.even { color: var(--accent); }
-.mb-pace.over { color: var(--over); }
+/* 週・月のお金：その日に使ったものは名前の横に「今日 −¥X」、使っていないものは残りだけの札（12/6〜・案D） */
+.mb-today { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #e8eefc; color: var(--accent); font-size: 11px; font-weight: 700; }
+.money-tags { margin-top: 6px; }
+.mt-head { display: block; font-size: 11px; font-weight: 700; color: var(--sub); margin-bottom: 4px; }
+.mt-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.money-tag { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; background: #fafaf7; white-space: nowrap; }
+.money-tag b { margin-left: 5px; font-variant-numeric: tabular-nums; }
+.money-tag.over b { color: var(--over); }

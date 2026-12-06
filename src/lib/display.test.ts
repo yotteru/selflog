@@ -1,5 +1,5 @@
 import { describe as group, expect, it } from 'vitest';
-import { applyAmounts, blockFill, describe, failureHint, gauge, kindTag, presetSub, ringParts, searchErrorText, statusWord } from './display';
+import { applyAmounts, blockFill, byPeriod, describe, failureHint, gauge, kindTag, presetSub, ringParts, searchErrorText, statusWord } from './display';
 import type { SummaryItem } from './types';
 
 const item = (o: Partial<SummaryItem>): SummaryItem => ({
@@ -148,5 +148,12 @@ group('円のブロックの塗り（使うほど時計回りに減る）', () =
     expect(blockFill(0.3, 0, false)).toEqual([0, 1]);
     expect(blockFill(0.3, 1, false)?.[1]).toBeCloseTo(0.2);
     expect(blockFill(0.3, 2, false)).toBeNull();
+  });
+});
+
+group('お金の並び', () => {
+  it('日・週・月の順（同じなら今の順）', () => {
+    const items = [{ n: 'a', period: 'month' as const }, { n: 'b', period: 'day' as const }, { n: 'c', period: 'week' as const }, { n: 'd', period: 'month' as const }];
+    expect(byPeriod(items).map((x) => x.n)).toEqual(['b', 'c', 'a', 'd']);
   });
 });
